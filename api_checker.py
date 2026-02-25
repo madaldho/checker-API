@@ -3,14 +3,14 @@
 """
 === UNIVERSAL API KEY CHECKER 2026 ===
 Cek validitas API key untuk:
-  1. OpenAI       (GPT-5.2 / o3 / o4 / DALL-E / Whisper / TTS)
+  1. OpenAI       (GPT-5.3 Codex / GPT-5.2 / o3 / Sora 2 / TTS)
   2. Google Gemini (Gemini 2.5 Pro / Flash)
   3. ElevenLabs   (TTS / Voice Clone)
-  4. Anthropic     (Claude Opus 4 / Sonnet 4)
-  5. DeepSeek     (V3.2 / R1 / Coder)
+  4. Anthropic     (Claude Opus 4.6 / Sonnet 4.6 / Haiku 4.5)
+  5. DeepSeek     (V3.2 128K / R1 Reasoner)
   6. OpenRouter   (300+ models aggregator)
-  7. Groq         (LLaMA / Mixtral - Ultra Fast)
-  8. Mistral AI   (Large / Codestral / Pixtral)
+  7. Groq         (GPT-OSS 120B / LLaMA 4 / Kimi K2 - Ultra Fast)
+  8. Mistral AI   (Large 3 / Devstral 2 / Magistral / Codestral)
   9. Cek Semua    (Input satu per satu)
 
 Zero dependency - hanya pakai library bawaan Python 3.
@@ -24,12 +24,14 @@ import ssl
 import sys
 import os
 import platform
+import time
+import shutil
 from datetime import datetime
 
 # ============================================================
 # CROSS-PLATFORM SETUP
 # ============================================================
-_PLATFORM = platform.system().lower()  # 'windows', 'linux', 'darwin'
+_PLATFORM = platform.system().lower()
 _IS_WINDOWS = _PLATFORM == "windows"
 _IS_ANDROID = hasattr(sys, "getandroidapilevel") or os.path.exists(
     "/data/data/com.termux"
@@ -38,19 +40,15 @@ _IS_MACOS = _PLATFORM == "darwin"
 
 
 def _setup_windows_ansi():
-    """Enable ANSI/VT100 escape codes on Windows 10+ CMD/PowerShell."""
     if not _IS_WINDOWS:
         return True
     try:
         import ctypes
 
         kernel32 = ctypes.windll.kernel32
-        # STD_OUTPUT_HANDLE = -11
         handle = kernel32.GetStdHandle(-11)
-        # Get current mode
         mode = ctypes.c_ulong()
         kernel32.GetConsoleMode(handle, ctypes.byref(mode))
-        # ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
         kernel32.SetConsoleMode(handle, mode.value | 0x0004)
         return True
     except Exception:
@@ -58,7 +56,6 @@ def _setup_windows_ansi():
 
 
 def _setup_windows_utf8():
-    """Set Windows console to UTF-8 codepage."""
     if not _IS_WINDOWS:
         return
     try:
@@ -68,67 +65,46 @@ def _setup_windows_utf8():
         ctypes.windll.kernel32.SetConsoleCP(65001)
     except Exception:
         pass
-    # Also set env for subprocess
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 
 
 def _detect_color_support():
-    """Detect if terminal supports ANSI colors."""
-    # Force color off
     if os.environ.get("NO_COLOR"):
         return False
-    # Force color on
     if os.environ.get("FORCE_COLOR"):
         return True
-    # Dumb terminal
     if os.environ.get("TERM") == "dumb":
         return False
-    # Not a TTY (piped output)
     if not hasattr(sys.stdout, "isatty") or not sys.stdout.isatty():
         return False
-    # Windows: try enable VT100
     if _IS_WINDOWS:
         return _setup_windows_ansi()
-    # Unix/Termux: always supports ANSI
     return True
 
 
-# Setup
 _setup_windows_utf8()
 _USE_COLOR = _detect_color_support()
 
 
-# Detect if terminal can handle Unicode box-drawing characters
 def _detect_unicode_support():
-    """Check if terminal supports Unicode (box-drawing, block chars)."""
     if os.environ.get("TERM_PROGRAM") in ("mintty", "iTerm.app", "vscode"):
         return True
-    if _IS_ANDROID:  # Termux supports Unicode well
-        return True
-    if _IS_MACOS:
+    if _IS_ANDROID or _IS_MACOS:
         return True
     if _IS_WINDOWS:
-        # Windows Terminal supports Unicode, old CMD may not
-        if os.environ.get("WT_SESSION"):  # Windows Terminal
+        if os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM") == "vscode":
             return True
-        if os.environ.get("TERM_PROGRAM") == "vscode":
-            return True
-        # Try encoding check
         try:
-            encoding = sys.stdout.encoding or ""
-            if "utf" in encoding.lower():
+            if "utf" in (sys.stdout.encoding or "").lower():
                 return True
         except Exception:
             pass
         return False
-    # Linux: check encoding
     try:
-        encoding = sys.stdout.encoding or ""
-        if "utf" in encoding.lower():
+        if "utf" in (sys.stdout.encoding or "").lower():
             return True
     except Exception:
         pass
-    # Check LANG
     lang = os.environ.get("LANG", "") + os.environ.get("LC_ALL", "")
     return "utf" in lang.lower()
 
@@ -136,21 +112,24 @@ def _detect_unicode_support():
 _USE_UNICODE = _detect_unicode_support()
 
 
+def _get_terminal_width():
+    try:
+        return shutil.get_terminal_size((80, 24)).columns
+    except Exception:
+        return 80
+
+
 # ============================================================
 # SSL FIX - works on ALL platforms
 # ============================================================
 def _get_ssl_context():
-    """Buat SSL context yang works di semua OS."""
-    # 1. Coba pakai certifi (pip install certifi)
     try:
         import certifi
 
-        ctx = ssl.create_default_context(cafile=certifi.where())
-        return ctx
+        return ssl.create_default_context(cafile=certifi.where())
     except ImportError:
         pass
 
-    # 2. Coba cari cert file di lokasi yang umum per OS
     cert_paths = []
     if _IS_MACOS:
         cert_paths = [
@@ -164,14 +143,9 @@ def _get_ssl_context():
         cert_paths = [
             "/data/data/com.termux/files/usr/etc/tls/cert.pem",
             "/data/data/com.termux/files/usr/etc/ssl/certs/ca-certificates.crt",
-            "/system/etc/security/cacerts-removed",
             "/etc/ssl/certs/ca-certificates.crt",
         ]
     elif _IS_WINDOWS:
-        # Windows Python biasanya sudah handle SSL dengan baik
-        # tapi kita coba beberapa lokasi umum
-        cert_paths = []
-        # Python's own cert bundle
         try:
             import _ssl
 
@@ -183,55 +157,41 @@ def _get_ssl_context():
         except Exception:
             pass
     else:
-        # Linux umum
         cert_paths = [
             "/etc/ssl/certs/ca-certificates.crt",
             "/etc/pki/tls/certs/ca-bundle.crt",
             "/etc/ssl/ca-bundle.pem",
             "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
-            "/usr/local/share/certs/ca-root-nss.crt",  # FreeBSD
+            "/usr/local/share/certs/ca-root-nss.crt",
             "/etc/ssl/cert.pem",
         ]
 
     for cp in cert_paths:
         if os.path.exists(cp):
             try:
-                ctx = ssl.create_default_context(cafile=cp)
-                return ctx
+                return ssl.create_default_context(cafile=cp)
             except Exception:
                 continue
 
-    # 3. Coba default context (works on most properly configured systems)
     try:
-        ctx = ssl.create_default_context()
-        return ctx
+        return ssl.create_default_context()
     except Exception:
         pass
 
-    # 4. FALLBACK: disable SSL verify (last resort)
-    _print_ssl_warning()
+    print("\n  [!] WARNING: SSL certificate tidak ditemukan.")
+    print("      Menggunakan koneksi tanpa verifikasi SSL.")
+    print("      Fix: pip3 install certifi\n")
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
     return ctx
 
 
-def _print_ssl_warning():
-    """Print SSL warning - called before color system is fully ready."""
-    print("")
-    print("  [!] WARNING: SSL certificate tidak ditemukan.")
-    print("      Menggunakan koneksi tanpa verifikasi SSL.")
-    print("      Fix: pip3 install certifi")
-    if _IS_MACOS:
-        print("      Atau: /Applications/Python\\ 3.x/Install\\ Certificates.command")
-    print("")
-
-
 SSL_CTX = _get_ssl_context()
 
 
 # ============================================================
-# WARNA TERMINAL (dengan fallback no-color)
+# WARNA TERMINAL
 # ============================================================
 class C:
     if _USE_COLOR:
@@ -248,10 +208,11 @@ class C:
         BG_GREEN = "\033[42m"
         BG_RED = "\033[41m"
         BG_YELLOW = "\033[43m"
+        BG_BLUE = "\033[44m"
     else:
         RESET = BOLD = RED = GREEN = YELLOW = BLUE = ""
         MAGENTA = CYAN = WHITE = DIM = ""
-        BG_GREEN = BG_RED = BG_YELLOW = ""
+        BG_GREEN = BG_RED = BG_YELLOW = BG_BLUE = ""
 
 
 def colored(text, color):
@@ -285,19 +246,23 @@ def dim(text):
 
 
 # ============================================================
-# UNICODE/ASCII CHARS (fallback for old terminals)
+# UNICODE/ASCII CHARS
 # ============================================================
 if _USE_UNICODE:
-    CH_TL = "\u2554"  # ╔
-    CH_TR = "\u2557"  # ╗
-    CH_BL = "\u255a"  # ╚
-    CH_BR = "\u255d"  # ╝
-    CH_H = "\u2550"  # ═
-    CH_V = "\u2551"  # ║
-    CH_DIV = "\u2500"  # ─
-    CH_BLK = "\u2588"  # █
-    CH_LBK = "\u2591"  # ░
-    CH_ARR = ">"
+    CH_TL = "\u2554"
+    CH_TR = "\u2557"
+    CH_BL = "\u255a"
+    CH_BR = "\u255d"
+    CH_H = "\u2550"
+    CH_V = "\u2551"
+    CH_DIV = "\u2500"
+    CH_BLK = "\u2588"
+    CH_LBK = "\u2591"
+    CH_ARR = "\u25b8"
+    CH_CHECK = "\u2714"
+    CH_CROSS = "\u2718"
+    CH_WARN = "\u26a0"
+    CH_DOT = "\u2022"
 else:
     CH_TL = "+"
     CH_TR = "+"
@@ -309,20 +274,22 @@ else:
     CH_BLK = "#"
     CH_LBK = "."
     CH_ARR = ">"
+    CH_CHECK = "v"
+    CH_CROSS = "x"
+    CH_WARN = "!"
+    CH_DOT = "*"
 
 
 # ============================================================
-# HTTP HELPER
+# HTTP HELPER (with rate-limit header capture)
 # ============================================================
 def api_request(url, headers=None, method="GET", data=None, timeout=15):
-    """HTTP request pakai SSL context yang sudah di-fix."""
     req = urllib.request.Request(url, method=method)
     if headers:
         for k, v in headers.items():
             req.add_header(k, v)
     if data:
-        body = json.dumps(data).encode("utf-8")
-        req.data = body
+        req.data = json.dumps(data).encode("utf-8")
         if "Content-Type" not in (headers or {}):
             req.add_header("Content-Type", "application/json")
     try:
@@ -361,11 +328,9 @@ def api_request(url, headers=None, method="GET", data=None, timeout=15):
 # DISPLAY HELPERS
 # ============================================================
 def safe_print(text=""):
-    """Print with encoding fallback for Windows."""
     try:
         print(text)
     except UnicodeEncodeError:
-        # Fallback: replace unencodable chars
         if hasattr(text, "encode"):
             print(
                 text.encode(sys.stdout.encoding or "ascii", errors="replace").decode(
@@ -376,8 +341,216 @@ def safe_print(text=""):
             print(str(text))
 
 
+def safe_input(prompt):
+    try:
+        return input(prompt)
+    except UnicodeDecodeError:
+        sys.stdout.write(prompt)
+        sys.stdout.flush()
+        return sys.stdin.readline().strip()
+    except EOFError:
+        return ""
+
+
+def print_divider():
+    safe_print(dim(CH_DIV * 60))
+
+
+def print_status(label, status, detail=""):
+    icons = {"VALID": CH_CHECK, "INVALID": CH_CROSS, "WARNING": CH_WARN}
+    if status == "VALID":
+        tag = colored(f" {CH_CHECK} VALID ", C.BOLD + C.WHITE + C.BG_GREEN)
+    elif status == "INVALID":
+        tag = colored(f" {CH_CROSS} INVALID ", C.BOLD + C.WHITE + C.BG_RED)
+    elif status == "WARNING":
+        tag = colored(f" {CH_WARN} WARNING ", C.BOLD + C.WHITE + C.BG_YELLOW)
+    else:
+        tag = colored(f" {status} ", C.BOLD)
+    safe_print(f"  [{label}] Status: {tag}")
+    if detail:
+        safe_print(f"  {dim('Detail:')} {detail}")
+
+
+def print_field(label, value, indent=2):
+    safe_print(f"{' ' * indent}{colored(label + ':', C.BOLD)} {value}")
+
+
+def mask_key(key):
+    if not key:
+        return ""
+    if len(key) <= 12:
+        return key[:4] + "*" * (len(key) - 4)
+    return key[:8] + "*" * (len(key) - 12) + key[-4:]
+
+
+def print_rate_limits(resp_headers):
+    """Extract & display rate limit info from response headers."""
+    rl_info = {}
+    for k, v in resp_headers.items():
+        kl = k.lower()
+        if "ratelimit" in kl or "rate-limit" in kl or "x-ratelimit" in kl:
+            clean = k.split("-")[-1].replace("_", " ").title()
+            rl_info[clean] = v
+    if rl_info:
+        parts = [f"{k}: {v}" for k, v in rl_info.items()]
+        print_field("Rate Limits", dim(" | ".join(parts)))
+
+
+def make_progress_bar(used, total, width=30):
+    """Create a visual progress bar."""
+    if total <= 0:
+        return ""
+    pct = min((used / total) * 100, 100)
+    filled = int(width * used / total)
+    filled = min(filled, width)
+    bc = C.GREEN if pct < 60 else C.YELLOW if pct < 85 else C.RED
+    bar = colored(CH_BLK * filled, bc) + dim(CH_LBK * (width - filled))
+    return f"[{bar}] {pct:.1f}%"
+
+
+# ============================================================
+# GECKO (CICAK) ASCII ANIMATION
+# ============================================================
+GECKO_FRAMES_R = [
+    r"   \  /  ",
+    r"   _\/_  ",
+    r"  / o o\ ",
+    r"  \ ~ /  ",
+    r"  /|  |\ ",
+    r" (_|  |_)",
+    r"    ||   ",
+    r"   _/\_  ",
+]
+
+GECKO_FRAMES_L = [
+    r"  \  /   ",
+    r"  _\/_   ",
+    r" /o o \  ",
+    r"  \ ~ /  ",
+    r" /|  |\  ",
+    r"(_|  |_) ",
+    r"   ||    ",
+    r"  _/\_   ",
+]
+
+BIG_TITLE = [
+    r"     _    ____ ___    ____ _   _ _____ ____ _  _______ ____  ",
+    r"    / \  |  _ \_ _|  / ___| | | | ____/ ___| |/ / ____|  _ \ ",
+    r"   / _ \ | |_) | |  | |   | |_| |  _|| |   | ' /|  _| | |_) |",
+    r"  / ___ \|  __/| |  | |___|  _  | |__| |___| . \| |___|  _ < ",
+    r" /_/   \_\_|  |___|  \____|_| |_|_____\____|_|\_\_____|_| \_\\",
+]
+
+
+def play_intro_animation():
+    """Play gecko + big title animation at startup."""
+    if not hasattr(sys.stdout, "isatty") or not sys.stdout.isatty():
+        return
+    if os.environ.get("NO_ANIMATION") or os.environ.get("TERM") == "dumb":
+        return
+
+    tw = _get_terminal_width()
+    gecko_w = 10
+    title_w = max(len(line) for line in BIG_TITLE) if BIG_TITLE else 60
+
+    # If terminal too narrow, skip animation
+    if tw < 40:
+        return
+
+    try:
+        # Hide cursor
+        sys.stdout.write("\033[?25l")
+        sys.stdout.flush()
+
+        # Phase 1: Gecko walks in from left carrying the title
+        total_frames = min(tw // 2, 30)
+        for frame in range(total_frames):
+            sys.stdout.write("\033[2J\033[H")  # clear screen + cursor home
+
+            pos = frame * 2
+            gecko = GECKO_FRAMES_R if frame % 4 < 2 else GECKO_FRAMES_L
+
+            # Empty top space
+            safe_print("")
+
+            # Draw gecko at position
+            for i, line in enumerate(gecko):
+                padding = " " * min(pos, tw - gecko_w - 1)
+                gc = C.GREEN if frame % 2 == 0 else C.CYAN
+                safe_print(colored(padding + line, gc))
+
+            sys.stdout.flush()
+            time.sleep(0.04)
+
+        # Phase 2: Show big title with color sweep
+        sys.stdout.write("\033[2J\033[H")
+        safe_print("")
+
+        colors = [C.CYAN, C.BLUE, C.MAGENTA, C.CYAN, C.GREEN]
+        for i, line in enumerate(BIG_TITLE):
+            # Center the title
+            pad = max(0, (tw - len(line)) // 2)
+            c = colors[i % len(colors)]
+            safe_print(colored(" " * pad + line, C.BOLD + c))
+            sys.stdout.flush()
+            time.sleep(0.08)
+
+        safe_print("")
+
+        # Subtitle with gecko
+        sub = "Universal API Key Validator"
+        pad = max(0, (tw - len(sub) - 14) // 2)
+        gecko_mini = colored("~(o.o)~", C.GREEN + C.BOLD)
+        safe_print(
+            f"{' ' * pad}{gecko_mini}  {colored(sub, C.YELLOW + C.BOLD)}  {gecko_mini}"
+        )
+        safe_print("")
+
+        # Version line
+        ver = "v2.0 | 2026 Edition | 8 AI Providers"
+        pad = max(0, (tw - len(ver)) // 2)
+        safe_print(dim(" " * pad + ver))
+        safe_print("")
+
+        time.sleep(0.8)
+
+        # Phase 3: Gecko walks off to the right
+        for frame in range(15):
+            # Move cursor to line 9 (after title)
+            sys.stdout.write(f"\033[9;1H")
+            pos = (tw // 2) + frame * 3
+            if pos > tw:
+                break
+            gecko = GECKO_FRAMES_R if frame % 4 < 2 else GECKO_FRAMES_L
+            # Just draw one line of gecko walking away
+            padding = " " * min(pos, tw - gecko_w - 1)
+            line = colored(padding + gecko[2], C.GREEN)  # just the face
+            safe_print(f"\033[K{line}")
+            sys.stdout.flush()
+            time.sleep(0.03)
+
+        # Clean up gecko line
+        sys.stdout.write(f"\033[9;1H\033[K")
+        sys.stdout.flush()
+
+        # Show cursor again
+        sys.stdout.write("\033[?25h")
+        sys.stdout.flush()
+
+        time.sleep(0.3)
+
+    except Exception:
+        # Restore cursor on any error
+        sys.stdout.write("\033[?25h")
+        sys.stdout.flush()
+
+
+# ============================================================
+# BANNER (static, shown after animation or on non-TTY)
+# ============================================================
 def print_banner():
-    w = 60
+    tw = _get_terminal_width()
+    w = min(60, tw - 4)
     safe_print("")
     safe_print(colored(f"  {CH_TL}{CH_H * w}{CH_TR}", C.CYAN + C.BOLD))
     safe_print(
@@ -398,60 +571,115 @@ def print_banner():
     )
     safe_print(colored(f"  {CH_BL}{CH_H * w}{CH_BR}", C.CYAN + C.BOLD))
 
-    # Platform info
-    plat_str = f"{platform.system()} {platform.release()}"
-    if _IS_ANDROID:
-        plat_str = "Android (Termux)"
+    plat_str = (
+        "Android (Termux)"
+        if _IS_ANDROID
+        else f"{platform.system()} {platform.release()}"
+    )
     py_ver = f"Python {sys.version.split()[0]}"
     color_str = "Color: ON" if _USE_COLOR else "Color: OFF"
     uni_str = "Unicode: ON" if _USE_UNICODE else "Unicode: OFF"
-
     safe_print(dim(f"  {py_ver} | {plat_str} | {color_str} | {uni_str}"))
     safe_print("")
 
 
-def print_divider():
-    safe_print(dim(CH_DIV * 60))
+# ============================================================
+# 2026 MODEL DATABASE (for tier detection & missing info)
+# ============================================================
+OPENAI_2026_MODELS = {
+    "flagship": ["gpt-5.2", "gpt-5.1", "gpt-5", "gpt-5-mini", "gpt-5-nano"],
+    "codex": ["gpt-5.3-codex", "gpt-5.2-codex", "gpt-5.1-codex", "gpt-5-codex"],
+    "reasoning": [
+        "o3",
+        "o3-pro",
+        "o3-mini",
+        "o4-mini",
+        "o3-deep-research",
+        "o4-mini-deep-research",
+    ],
+    "gpt4": ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "gpt-4o", "gpt-4o-mini"],
+    "image": [
+        "gpt-image-1.5",
+        "gpt-image-1",
+        "gpt-image-1-mini",
+        "sora-2",
+        "sora-2-pro",
+    ],
+    "audio": [
+        "gpt-4o-mini-tts",
+        "tts-1",
+        "tts-1-hd",
+        "whisper-1",
+        "gpt-4o-transcribe",
+        "gpt-4o-mini-transcribe",
+    ],
+    "realtime": ["gpt-realtime", "gpt-realtime-1.5", "gpt-realtime-mini"],
+    "open_weight": ["gpt-oss-120b", "gpt-oss-20b"],
+    "embed": ["text-embedding-3-large", "text-embedding-3-small"],
+}
 
+ANTHROPIC_2026_MODELS = {
+    "latest": {
+        "claude-opus-4-6": "Claude Opus 4.6 — Most intelligent, $5/$25 per MTok, 200K ctx (1M beta)",
+        "claude-sonnet-4-6": "Claude Sonnet 4.6 — Best speed+intelligence, $3/$15 per MTok, 200K ctx (1M beta)",
+        "claude-haiku-4-5": "Claude Haiku 4.5 — Fastest, $1/$5 per MTok, 200K ctx",
+    },
+    "legacy": {
+        "claude-sonnet-4-5": "Claude Sonnet 4.5",
+        "claude-opus-4-5": "Claude Opus 4.5",
+        "claude-opus-4-1": "Claude Opus 4.1",
+        "claude-sonnet-4-0": "Claude Sonnet 4",
+        "claude-opus-4-0": "Claude Opus 4",
+    },
+    "test_models": [
+        "claude-opus-4-6",
+        "claude-sonnet-4-6",
+        "claude-haiku-4-5-20251001",
+        "claude-opus-4-5-20251101",
+        "claude-sonnet-4-5-20250929",
+        "claude-opus-4-1-20250805",
+        "claude-sonnet-4-20250514",
+        "claude-opus-4-20250514",
+    ],
+}
 
-def print_status(label, status, detail=""):
-    if status == "VALID":
-        tag = colored(f" VALID ", C.BOLD + C.WHITE + C.BG_GREEN)
-    elif status == "INVALID":
-        tag = colored(f" INVALID ", C.BOLD + C.WHITE + C.BG_RED)
-    elif status == "WARNING":
-        tag = colored(f" WARNING ", C.BOLD + C.WHITE + C.BG_YELLOW)
-    else:
-        tag = colored(f" {status} ", C.BOLD)
-    safe_print(f"  [{label}] Status: {tag}")
-    if detail:
-        safe_print(f"  {dim('Detail:')} {detail}")
+DEEPSEEK_2026_INFO = {
+    "deepseek-chat": "DeepSeek V3.2 (Non-thinking) — 128K ctx, $0.28/M input, $0.42/M output",
+    "deepseek-reasoner": "DeepSeek V3.2 (Thinking Mode) — 128K ctx, $0.28/M input, $0.42/M output",
+}
 
+GROQ_2026_MODELS = {
+    "production": [
+        "llama-3.1-8b-instant",
+        "llama-3.3-70b-versatile",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "whisper-large-v3",
+        "whisper-large-v3-turbo",
+    ],
+    "systems": ["groq/compound", "groq/compound-mini"],
+    "preview": [
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+        "moonshotai/kimi-k2-instruct-0905",
+        "qwen/qwen3-32b",
+        "openai/gpt-oss-safeguard-20b",
+    ],
+}
 
-def print_field(label, value, indent=2):
-    prefix = " " * indent
-    safe_print(f"{prefix}{colored(label + ':', C.BOLD)} {value}")
-
-
-def mask_key(key):
-    if not key:
-        return ""
-    if len(key) <= 12:
-        return key[:4] + "*" * (len(key) - 4)
-    return key[:8] + "*" * (len(key) - 12) + key[-4:]
-
-
-def safe_input(prompt):
-    """Input with encoding fallback."""
-    try:
-        return input(prompt)
-    except UnicodeDecodeError:
-        # Fallback for terminals with weird encoding
-        sys.stdout.write(prompt)
-        sys.stdout.flush()
-        return sys.stdin.readline().strip()
-    except EOFError:
-        return ""
+MISTRAL_2026_MODELS = {
+    "frontier": [
+        "mistral-large-latest",
+        "mistral-medium-latest",
+        "mistral-small-latest",
+        "ministral-3-14b",
+        "ministral-3-8b",
+        "ministral-3-3b",
+    ],
+    "reasoning": ["magistral-medium-latest", "magistral-small-latest"],
+    "code": ["codestral-latest", "devstral-2", "devstral-small-2", "codestral-embed"],
+    "audio": ["voxtral-mini-latest", "voxtral-small-latest"],
+    "specialist": ["mistral-ocr-latest", "mistral-moderation-latest"],
+}
 
 
 # ============================================================
@@ -460,7 +688,7 @@ def safe_input(prompt):
 def check_openai(api_key):
     safe_print()
     print_divider()
-    safe_print(header("  [OpenAI] Checking API Key..."))
+    safe_print(header(f"  [{CH_DOT}] OpenAI — Checking API Key..."))
     safe_print(f"  Key: {dim(mask_key(api_key))}")
     print_divider()
 
@@ -477,7 +705,13 @@ def check_openai(api_key):
             print_field("Error", error(err.get("error", {}).get("message", str(err))))
         elif sc == 429:
             print_status("OpenAI", "WARNING", "Rate limited / quota habis.")
-            print_field("Error", warn(err.get("error", {}).get("message", str(err))))
+            msg = err.get("error", {}).get("message", str(err))
+            print_field("Error", warn(msg))
+            if "exceeded" in msg.lower() or "quota" in msg.lower():
+                print_field(
+                    "Solusi",
+                    warn("Top-up billing di platform.openai.com/account/billing"),
+                )
         elif sc == 403:
             print_status("OpenAI", "WARNING", "Akses ditolak. Key mungkin restricted.")
             print_field("Error", warn(err.get("error", {}).get("message", str(err))))
@@ -486,63 +720,100 @@ def check_openai(api_key):
             print_field("Error", error(str(err)))
         return
 
-    print_status("OpenAI", "VALID", "Key aktif (Akses Model OK).")
+    print_status("OpenAI", "VALID", "Key aktif.")
+    print_rate_limits(resp["headers"])
+
     models_data = resp["data"].get("data", [])
     model_ids = sorted([m["id"] for m in models_data])
 
-    gpt = [m for m in model_ids if m.startswith(("gpt-", "chatgpt-"))]
+    # Categorize
+    gpt5 = [m for m in model_ids if "gpt-5" in m and "codex" not in m.lower()]
+    codex = [m for m in model_ids if "codex" in m.lower()]
+    gpt4 = [
+        m
+        for m in model_ids
+        if ("gpt-4" in m or m.startswith("chatgpt-")) and "gpt-5" not in m
+    ]
     reasoning = [m for m in model_ids if m.startswith(("o1", "o3", "o4"))]
-    dalle = [m for m in model_ids if "dall-e" in m]
-    tts = [m for m in model_ids if m.startswith("tts")]
-    whisper = [m for m in model_ids if "whisper" in m]
+    gpt_oss = [m for m in model_ids if "gpt-oss" in m.lower()]
+    image = [
+        m
+        for m in model_ids
+        if any(x in m.lower() for x in ["dall-e", "gpt-image", "sora"])
+    ]
+    audio = [
+        m
+        for m in model_ids
+        if any(
+            x in m.lower()
+            for x in ["tts", "whisper", "transcribe", "realtime", "gpt-audio"]
+        )
+    ]
     embed = [m for m in model_ids if "embedding" in m]
     ft = [m for m in model_ids if ":ft-" in m or m.startswith("ft:")]
     moder = [m for m in model_ids if "moderation" in m]
-    other = [
-        m
-        for m in model_ids
-        if m not in (gpt + reasoning + dalle + tts + whisper + embed + ft + moder)
-    ]
+    all_cats = (
+        gpt5 + codex + gpt4 + reasoning + gpt_oss + image + audio + embed + ft + moder
+    )
+    other = [m for m in model_ids if m not in all_cats]
 
     print_field("Total Model", success(str(len(model_ids))))
 
+    # Tier detection (2026 updated)
+    has_gpt52 = any("gpt-5.2" in m for m in model_ids)
+    has_gpt51 = any("gpt-5.1" in m for m in model_ids)
     has_gpt5 = any("gpt-5" in m for m in model_ids)
+    has_codex = any("codex" in m.lower() for m in model_ids)
     has_gpt4 = any("gpt-4" in m for m in model_ids)
     has_o3 = any(m.startswith("o3") for m in model_ids)
     has_o4 = any(m.startswith("o4") for m in model_ids)
-    has_dalle3 = any("dall-e-3" in m for m in model_ids)
+    has_sora = any("sora" in m.lower() for m in model_ids)
+    has_image = any("gpt-image" in m for m in model_ids)
+    has_oss = any("gpt-oss" in m.lower() for m in model_ids)
     has_realtime = any("realtime" in m for m in model_ids)
 
-    tier = "Free"
-    if has_gpt5 or has_o4:
-        tier = "Tier 5 (Enterprise/Scale)"
-    elif has_o3 and has_gpt4:
-        tier = "Tier 3-4 (Production)"
-    elif has_gpt4 and has_dalle3:
-        tier = "Tier 2-3 (Standard)"
+    if has_gpt52 and has_codex:
+        tier = "Tier 5 (Enterprise/Scale) — Full GPT-5.2 + Codex"
+    elif has_gpt5 and has_codex:
+        tier = "Tier 4-5 (Production+) — GPT-5 + Codex"
+    elif has_gpt5 and has_o3:
+        tier = "Tier 3-4 (Production) — GPT-5 + Reasoning"
+    elif has_gpt4 and has_o3:
+        tier = "Tier 2-3 (Standard) — GPT-4 + Reasoning"
     elif has_gpt4:
-        tier = "Tier 1-2 (Basic Paid)"
-    elif any("gpt-3.5" in m or "gpt-4o-mini" in m for m in model_ids):
+        tier = "Tier 1-2 (Basic Paid) — GPT-4 Access"
+    elif any("gpt-4o-mini" in m or "gpt-3.5" in m for m in model_ids):
         tier = "Tier 1 (Starter)"
+    else:
+        tier = "Free/Limited"
     print_field("Estimated Tier", colored(tier, C.MAGENTA))
 
+    # Features
     features = []
-    if has_gpt5:
-        features.append("GPT-5.x")
+    if has_gpt52:
+        features.append("GPT-5.2")
+    elif has_gpt51:
+        features.append("GPT-5.1")
+    elif has_gpt5:
+        features.append("GPT-5")
+    if has_codex:
+        features.append("Codex")
     if has_gpt4:
         features.append("GPT-4/4o")
     if has_o3:
         features.append("o3 Reasoning")
     if has_o4:
-        features.append("o4 Reasoning")
-    if has_dalle3:
-        features.append("DALL-E 3")
+        features.append("o4-mini")
+    if has_sora:
+        features.append("Sora 2 Video")
+    if has_image:
+        features.append("GPT Image")
+    if has_oss:
+        features.append("GPT-OSS Open Weight")
     if has_realtime:
         features.append("Realtime API")
-    if tts:
-        features.append("TTS")
-    if whisper:
-        features.append("Whisper STT")
+    if audio:
+        features.append("Audio/TTS/STT")
     if embed:
         features.append("Embeddings")
     if ft:
@@ -550,13 +821,27 @@ def check_openai(api_key):
     if features:
         print_field("Fitur", success(" | ".join(features)))
 
+    # Check missing 2026 models
+    missing_flagship = [
+        m
+        for m in OPENAI_2026_MODELS["flagship"]
+        if not any(m in mid for mid in model_ids)
+    ]
+    if missing_flagship:
+        print_field("Model 2026 Tidak Tersedia", warn(", ".join(missing_flagship[:5])))
+        print_field(
+            "Info", dim("Mungkin perlu upgrade tier / billing di platform.openai.com")
+        )
+
     safe_print()
     cats = [
-        ("GPT Models", gpt),
+        ("GPT-5.x Flagship", gpt5),
+        ("Codex (Agentic Coding)", codex),
+        ("GPT-4.x / ChatGPT", gpt4),
         ("Reasoning (o-series)", reasoning),
-        ("DALL-E", dalle),
-        ("TTS", tts),
-        ("Whisper", whisper),
+        ("GPT-OSS Open Weight", gpt_oss),
+        ("Image & Video", image),
+        ("Audio / TTS / STT / Realtime", audio),
         ("Embeddings", embed),
         ("Moderation", moder),
         ("Fine-tuned", ft),
@@ -565,10 +850,10 @@ def check_openai(api_key):
     for name, ms in cats:
         if ms:
             safe_print(f"  {colored(name, C.YELLOW)} ({len(ms)}):")
-            for m in ms[:15]:
+            for m in ms[:12]:
                 safe_print(f"    {colored(CH_ARR, C.GREEN)} {m}")
-            if len(ms) > 15:
-                safe_print(f"    {dim(f'... +{len(ms) - 15} lainnya')}")
+            if len(ms) > 12:
+                safe_print(f"    {dim(f'... +{len(ms) - 12} lainnya')}")
             safe_print()
 
     print_divider()
@@ -580,7 +865,7 @@ def check_openai(api_key):
 def check_gemini(api_key):
     safe_print()
     print_divider()
-    safe_print(header("  [Google Gemini] Checking API Key..."))
+    safe_print(header(f"  [{CH_DOT}] Google Gemini — Checking API Key..."))
     safe_print(f"  Key: {dim(mask_key(api_key))}")
     print_divider()
 
@@ -593,16 +878,14 @@ def check_gemini(api_key):
         err = resp["data"]
         if sc == 400:
             print_status("Gemini", "INVALID", "API key tidak valid.")
-            print_field("Error", error(err.get("error", {}).get("message", str(err))))
         elif sc == 403:
             print_status("Gemini", "INVALID", "API key tidak punya akses.")
-            print_field("Error", error(err.get("error", {}).get("message", str(err))))
         else:
             print_status("Gemini", "INVALID", f"HTTP {sc}")
-            print_field("Error", error(str(err)))
+        print_field("Error", error(err.get("error", {}).get("message", str(err))))
         return
 
-    print_status("Gemini", "VALID", "Key aktif dan bisa akses Gemini API.")
+    print_status("Gemini", "VALID", "Key aktif.")
     models_list = resp["data"].get("models", [])
     print_field("Total Model", success(str(len(models_list))))
 
@@ -625,9 +908,7 @@ def check_gemini(api_key):
 
     has_25_pro = any("gemini-2.5-pro" in m["name"] for m in gemini_models)
     has_25_flash = any("gemini-2.5-flash" in m["name"] for m in gemini_models)
-    has_20_flash = any(
-        "gemini-2.0" in m["name"] and "flash" in m["name"] for m in gemini_models
-    )
+    has_20 = any("gemini-2.0" in m["name"] for m in gemini_models)
     has_15 = any("gemini-1.5" in m["name"] for m in gemini_models)
 
     features = []
@@ -635,8 +916,8 @@ def check_gemini(api_key):
         features.append("Gemini 2.5 Pro")
     if has_25_flash:
         features.append("Gemini 2.5 Flash")
-    if has_20_flash:
-        features.append("Gemini 2.0 Flash")
+    if has_20:
+        features.append("Gemini 2.0")
     if has_15:
         features.append("Gemini 1.5")
     if embedding_models:
@@ -647,7 +928,7 @@ def check_gemini(api_key):
     plan = (
         "Full Access (Free/Paid)"
         if has_25_pro
-        else "Standard Access"
+        else "Standard"
         if has_25_flash
         else "Free Tier"
     )
@@ -663,14 +944,18 @@ def check_gemini(api_key):
             ms_str = ", ".join(m["methods"]) if m["methods"] else "N/A"
             safe_print(f"    {colored(CH_ARR, C.GREEN)} {colored(m['name'], C.BOLD)}")
             safe_print(
-                f"      Token: In={m['input_limit']} Out={m['output_limit']} | Methods: {dim(ms_str)}"
+                f"      Token: In={m['input_limit']:,} Out={m['output_limit']:,} | Methods: {dim(ms_str)}"
+                if isinstance(m["input_limit"], int)
+                else f"      Token: In={m['input_limit']} Out={m['output_limit']} | Methods: {dim(ms_str)}"
             )
         safe_print()
 
     _pg("Gemini Models", gemini_models)
     _pg("Embedding Models", embedding_models)
-    _pg("Other Models", other_models)
+    if other_models:
+        _pg("Other Models", other_models)
 
+    # Quick test
     safe_print(f"  {colored('Quick Test:', C.YELLOW)} Mencoba generate...")
     test_model = "gemini-2.5-flash"
     for pref in [
@@ -691,10 +976,20 @@ def check_gemini(api_key):
         timeout=20,
     )
     if tr["ok"]:
-        safe_print(f"    {success('Berhasil!')} Model {test_model} berfungsi.")
+        safe_print(
+            f"    {success(CH_CHECK + ' Berhasil!')} Model {test_model} berfungsi."
+        )
+        # Show usage metadata if available
+        um = tr["data"].get("usageMetadata", {})
+        if um:
+            print_field(
+                "Tokens Used",
+                f"In: {um.get('promptTokenCount', '?')} | Out: {um.get('candidatesTokenCount', '?')} | Total: {um.get('totalTokenCount', '?')}",
+                indent=4,
+            )
     else:
         em = tr["data"].get("error", {}).get("message", "")
-        safe_print(f"    {warn('Gagal.')} {dim(em[:80])}")
+        safe_print(f"    {warn(CH_CROSS + ' Gagal.')} {dim(em[:80])}")
 
     print_divider()
 
@@ -705,7 +1000,7 @@ def check_gemini(api_key):
 def check_elevenlabs(api_key):
     safe_print()
     print_divider()
-    safe_print(header("  [ElevenLabs] Checking API Key..."))
+    safe_print(header(f"  [{CH_DOT}] ElevenLabs — Checking API Key..."))
     safe_print(f"  Key: {dim(mask_key(api_key))}")
     print_divider()
 
@@ -748,20 +1043,28 @@ def check_elevenlabs(api_key):
     print_field("Status", success(status) if status == "active" else warn(status))
 
     if cl > 0:
-        pct = (cc / cl) * 100
-        blen = 30
-        filled = int(blen * cc / cl)
-        bc = C.GREEN if pct < 70 else C.YELLOW if pct < 90 else C.RED
-        bar = colored(CH_BLK * filled, bc) + dim(CH_LBK * (blen - filled))
-        print_field("Char Usage", f"{cc:,}/{cl:,} ({pct:.1f}%)")
-        safe_print(f"    [{bar}]")
+        remaining = cl - cc
+        bar = make_progress_bar(cc, cl)
+        print_field("Char Usage", f"{cc:,} / {cl:,}")
+        safe_print(f"    {bar}")
+        rc = (
+            C.GREEN
+            if remaining > (cl * 0.3)
+            else C.YELLOW
+            if remaining > (cl * 0.1)
+            else C.RED
+        )
+        print_field("Sisa", colored(f"{remaining:,} karakter", rc))
     else:
-        print_field("Char Usage", f"{cc:,}/unlimited")
+        print_field("Char Usage", f"{cc:,} / unlimited")
 
     if nr > 0:
         try:
+            reset_dt = datetime.fromtimestamp(nr)
+            days_left = (reset_dt - datetime.now()).days
             print_field(
-                "Next Reset", datetime.fromtimestamp(nr).strftime("%Y-%m-%d %H:%M")
+                "Next Reset",
+                f"{reset_dt.strftime('%Y-%m-%d %H:%M')} ({days_left}d lagi)",
             )
         except (OSError, ValueError):
             print_field("Next Reset", str(nr))
@@ -816,12 +1119,12 @@ def check_elevenlabs(api_key):
 
 
 # ============================================================
-# 4. ANTHROPIC (CLAUDE) CHECKER
+# 4. ANTHROPIC (CLAUDE) CHECKER — Updated for 2026
 # ============================================================
 def check_anthropic(api_key):
     safe_print()
     print_divider()
-    safe_print(header("  [Anthropic / Claude] Checking API Key..."))
+    safe_print(header(f"  [{CH_DOT}] Anthropic / Claude — Checking API Key..."))
     safe_print(f"  Key: {dim(mask_key(api_key))}")
     print_divider()
 
@@ -847,21 +1150,17 @@ def check_anthropic(api_key):
                     "created": m.get("created_at", ""),
                 }
             )
-    elif resp["status"] == 401:
-        print_status("Anthropic", "INVALID", "API key tidak valid.")
-        print_field(
-            "Error",
-            error(resp["data"].get("error", {}).get("message", str(resp["data"]))),
-        )
-        return
-    elif resp["status"] == 403:
-        print_status("Anthropic", "INVALID", "Akses ditolak.")
+    elif resp["status"] in (401, 403):
+        status_text = "tidak valid" if resp["status"] == 401 else "ditolak"
+        print_status("Anthropic", "INVALID", f"API key {status_text}.")
         print_field(
             "Error",
             error(resp["data"].get("error", {}).get("message", str(resp["data"]))),
         )
         return
 
+    # Quick test with latest model
+    test_model = "claude-sonnet-4-6"
     test_resp = api_request(
         "https://api.anthropic.com/v1/messages",
         headers={
@@ -871,7 +1170,7 @@ def check_anthropic(api_key):
         },
         method="POST",
         data={
-            "model": "claude-sonnet-4-20250514",
+            "model": test_model,
             "max_tokens": 10,
             "messages": [{"role": "user", "content": "Say OK"}],
         },
@@ -886,12 +1185,16 @@ def check_anthropic(api_key):
             print_field("Error", error(msg))
         elif sc == 429:
             print_status("Anthropic", "VALID", "Key valid tapi rate limited.")
+            print_field("Info", warn("Tunggu beberapa saat atau upgrade plan."))
         elif sc == 529:
-            print_status("Anthropic", "VALID", "Key valid. API overloaded.")
-        elif sc == 400 and (
-            "not found" in msg.lower() or "not available" in msg.lower()
-        ):
-            print_status("Anthropic", "VALID", "Key valid. Beberapa model restricted.")
+            print_status("Anthropic", "VALID", "Key valid. API sedang overloaded.")
+        elif sc == 400:
+            if "not found" in msg.lower() or "not available" in msg.lower():
+                print_status(
+                    "Anthropic", "VALID", "Key valid. Beberapa model restricted."
+                )
+            else:
+                print_status("Anthropic", "VALID", f"Key valid. Error: {msg[:50]}")
         else:
             print_status("Anthropic", "INVALID", f"HTTP {sc}: {msg[:60]}")
         if not models_ok:
@@ -899,19 +1202,13 @@ def check_anthropic(api_key):
 
     if test_resp["ok"] or models_ok:
         print_status("Anthropic", "VALID", "Key aktif (Akses Claude OK).")
+    print_rate_limits(test_resp.get("headers", {}))
 
     accessible = [m["id"] for m in models_available] if models_ok else []
 
     if not models_ok:
-        safe_print(f"  {dim('Testing model access...')}")
-        for model in [
-            "claude-opus-4-20250514",
-            "claude-sonnet-4-20250514",
-            "claude-haiku-3-5-20241022",
-            "claude-3-5-sonnet-20241022",
-            "claude-3-opus-20240229",
-            "claude-3-haiku-20240307",
-        ]:
+        safe_print(f"  {dim('Testing model access (2026 models)...')}")
+        for model in ANTHROPIC_2026_MODELS["test_models"]:
             r = api_request(
                 "https://api.anthropic.com/v1/messages",
                 headers={
@@ -937,67 +1234,115 @@ def check_anthropic(api_key):
     total_m = len(accessible) if accessible else len(models_available)
     print_field("Total Models", success(str(total_m)))
 
+    # 2026 tier detection
+    has_opus46 = any("opus-4-6" in m or "opus-4.6" in m for m in accessible)
+    has_sonnet46 = any("sonnet-4-6" in m or "sonnet-4.6" in m for m in accessible)
+    has_haiku45 = any("haiku-4-5" in m or "haiku-4.5" in m for m in accessible)
+    has_opus45 = any("opus-4-5" in m for m in accessible)
+    has_opus41 = any("opus-4-1" in m for m in accessible)
     has_opus4 = any("opus-4" in m for m in accessible)
     has_sonnet4 = any("sonnet-4" in m for m in accessible)
-    has_opus3 = any("opus" in m and "3" in m for m in accessible)
 
-    if has_opus4:
-        t = "Scale/Enterprise (Opus 4)"
+    if has_opus46:
+        t = "Enterprise (Opus 4.6 — Latest, $5/$25 MTok)"
+    elif has_sonnet46:
+        t = "Build (Sonnet 4.6 — Latest, $3/$15 MTok)"
+    elif has_opus45:
+        t = "Scale (Opus 4.5)"
+    elif has_opus41:
+        t = "Standard (Opus 4.1)"
+    elif has_opus4:
+        t = "Standard (Opus 4)"
     elif has_sonnet4:
-        t = "Build/Standard (Sonnet 4)"
-    elif has_opus3:
-        t = "Standard (Opus 3)"
+        t = "Build (Sonnet 4)"
+    elif has_haiku45:
+        t = "Starter (Haiku 4.5)"
     else:
-        t = "Basic (Haiku/Sonnet)"
+        t = "Basic"
     print_field("Estimated Tier", colored(t, C.MAGENTA))
 
     feats = []
-    if has_opus4:
-        feats.append("Claude Opus 4")
-    if has_sonnet4:
-        feats.append("Claude Sonnet 4")
-    if has_opus3:
-        feats.append("Claude 3 Opus")
-    if any("haiku" in m for m in accessible):
-        feats.append("Claude Haiku")
+    if has_opus46:
+        feats.append("Opus 4.6")
+    if has_sonnet46:
+        feats.append("Sonnet 4.6")
+    if has_haiku45:
+        feats.append("Haiku 4.5")
+    if has_opus45:
+        feats.append("Opus 4.5")
+    if has_opus41:
+        feats.append("Opus 4.1")
+    if has_sonnet4 and not has_sonnet46:
+        feats.append("Sonnet 4.x")
     if feats:
         print_field("Fitur", success(" | ".join(feats)))
+
+    # Show what's missing
+    latest_ids = list(ANTHROPIC_2026_MODELS["latest"].keys())
+    missing = [
+        m
+        for m in latest_ids
+        if not any(m.replace("-", "") in a.replace("-", "") for a in accessible)
+    ]
+    if missing:
+        print_field("Model 2026 Tidak Tersedia", warn(", ".join(missing)))
 
     safe_print()
     if models_ok and models_available:
         safe_print(f"  {colored('Models (API)', C.YELLOW)} ({len(models_available)}):")
         for m in models_available:
             c = m["created"][:10] if m["created"] else "?"
+            # Add pricing info if known
+            extra = ""
+            for known_id, desc in {
+                **ANTHROPIC_2026_MODELS["latest"],
+                **ANTHROPIC_2026_MODELS["legacy"],
+            }.items():
+                if known_id in m["id"]:
+                    extra = f" {dim(desc)}"
+                    break
             disp = m["display"]
+            info_str = dim(f"({disp}) {c}")
             safe_print(
-                f"    {colored(CH_ARR, C.GREEN)} {colored(m['id'], C.BOLD)} {dim(f'({disp}) {c}')}"
+                f"    {colored(CH_ARR, C.GREEN)} {colored(m['id'], C.BOLD)} {info_str}{extra}"
             )
     elif accessible:
         safe_print(f"  {colored('Models Accessible', C.YELLOW)} ({len(accessible)}):")
         for m in accessible:
-            safe_print(f"    {colored(CH_ARR, C.GREEN)} {m}")
+            extra = ""
+            for known_id, desc in ANTHROPIC_2026_MODELS["latest"].items():
+                if known_id in m:
+                    extra = f" — {dim(desc)}"
+                    break
+            safe_print(f"    {colored(CH_ARR, C.GREEN)} {m}{extra}")
 
-    if test_resp["ok"]:
+    if test_resp.get("ok"):
         usage = test_resp["data"].get("usage", {})
         mu = test_resp["data"].get("model", "?")
-        safe_print(f"\n  {colored('Quick Test:', C.YELLOW)} {success('Berhasil!')}")
+        safe_print(
+            f"\n  {colored('Quick Test:', C.YELLOW)} {success(CH_CHECK + ' Berhasil!')}"
+        )
         print_field("Model", mu)
         if usage:
             print_field(
                 "Tokens",
                 f"In: {usage.get('input_tokens', '?')} | Out: {usage.get('output_tokens', '?')}",
             )
+            ct = usage.get("cache_creation_input_tokens", 0)
+            cr = usage.get("cache_read_input_tokens", 0)
+            if ct or cr:
+                print_field("Cache", f"Created: {ct} | Read: {cr}")
 
     print_divider()
 
 
 # ============================================================
-# 5. DEEPSEEK CHECKER
+# 5. DEEPSEEK CHECKER — Updated for V3.2
 # ============================================================
 def check_deepseek(api_key):
     safe_print()
     print_divider()
-    safe_print(header("  [DeepSeek] Checking API Key..."))
+    safe_print(header(f"  [{CH_DOT}] DeepSeek — Checking API Key..."))
     safe_print(f"  Key: {dim(mask_key(api_key))}")
     print_divider()
 
@@ -1014,12 +1359,15 @@ def check_deepseek(api_key):
                 "Error",
                 error(resp["data"].get("error", {}).get("message", str(resp["data"]))),
             )
+        elif sc == 429:
+            print_status("DeepSeek", "WARNING", "Rate limited.")
+            print_field("Info", warn("DeepSeek rate limit. Coba lagi nanti."))
         else:
             print_status("DeepSeek", "INVALID", f"HTTP {sc}")
             print_field("Error", error(str(resp["data"])))
         return
 
-    print_status("DeepSeek", "VALID", "Key aktif (Akses Model OK).")
+    print_status("DeepSeek", "VALID", "Key aktif.")
 
     models_data = resp["data"].get("data", [])
     model_ids = sorted([m["id"] for m in models_data])
@@ -1040,6 +1388,11 @@ def check_deepseek(api_key):
     if feats:
         print_field("Fitur", success(" | ".join(feats)))
 
+    # Show V3.2 details
+    for mid in model_ids:
+        if mid in DEEPSEEK_2026_INFO:
+            print_field(f"  {mid}", dim(DEEPSEEK_2026_INFO[mid]))
+
     # Balance
     bal = api_request(
         "https://api.deepseek.com/user/balance",
@@ -1049,17 +1402,30 @@ def check_deepseek(api_key):
     if bal["ok"]:
         bd = bal["data"]
         avail = bd.get("is_available", False)
-        print_field("Balance OK", success("Yes") if avail else error("No (habis)"))
+        print_field(
+            "Balance Available",
+            success("Yes") if avail else error("No (HABIS - tidak bisa request!)"),
+        )
 
         for bi in bd.get("balance_infos", []):
             cur = bi.get("currency", "?")
-            tot = bi.get("total_balance", "0")
-            grt = bi.get("granted_balance", "0")
-            top = bi.get("topped_up_balance", "0")
+            tot = float(bi.get("total_balance", "0"))
+            grt = float(bi.get("granted_balance", "0"))
+            top = float(bi.get("topped_up_balance", "0"))
+
+            tc = C.GREEN if tot > 0.5 else C.YELLOW if tot > 0 else C.RED
             print_field(
                 f"Balance ({cur})",
-                f"Total: {colored(tot, C.GREEN)} | Granted: {grt} | Top-up: {top}",
+                f"Total: {colored(f'{tot:.4f}', tc)} | Granted: {grt:.4f} | Top-up: {top:.4f}",
             )
+
+            # Estimate remaining requests (rough: V3.2 ~$0.28/M input)
+            if cur == "USD" and tot > 0:
+                est_tokens = int(tot / 0.28 * 1_000_000)
+                print_field(
+                    "Est. Tokens Left",
+                    dim(f"~{est_tokens:,} input tokens (at $0.28/M)"),
+                )
 
         topped = sum(
             float(bi.get("topped_up_balance", "0"))
@@ -1069,13 +1435,17 @@ def check_deepseek(api_key):
             float(bi.get("total_balance", "0")) for bi in bd.get("balance_infos", [])
         )
 
-        if topped > 0:
+        if not avail:
+            plan = "HABIS — Top-up di platform.deepseek.com"
+        elif topped > 0:
             plan = "Paid (Topped-up)"
         elif total > 0:
             plan = "Free Trial (Granted)"
         else:
             plan = "Free (No Balance)"
-        print_field("Plan", colored(plan, C.MAGENTA))
+        print_field("Plan", colored(plan, C.MAGENTA if avail else C.RED))
+    else:
+        print_field("Balance", warn("Tidak bisa cek (endpoint mungkin berubah)"))
 
     safe_print()
     cats = [
@@ -1088,9 +1458,10 @@ def check_deepseek(api_key):
         if ms:
             safe_print(f"  {colored(name, C.YELLOW)} ({len(ms)}):")
             for m in ms:
-                orig = next((x for x in models_data if x["id"] == m), {})
-                ow = orig.get("owned_by", "deepseek")
-                safe_print(f"    {colored(CH_ARR, C.GREEN)} {m} {dim(f'[{ow}]')}")
+                extra = ""
+                if m in DEEPSEEK_2026_INFO:
+                    extra = f" {dim('— ' + DEEPSEEK_2026_INFO[m])}"
+                safe_print(f"    {colored(CH_ARR, C.GREEN)} {m}{extra}")
             safe_print()
 
     print_divider()
@@ -1102,7 +1473,7 @@ def check_deepseek(api_key):
 def check_openrouter(api_key):
     safe_print()
     print_divider()
-    safe_print(header("  [OpenRouter] Checking API Key..."))
+    safe_print(header(f"  [{CH_DOT}] OpenRouter — Checking API Key..."))
     safe_print(f"  Key: {dim(mask_key(api_key))}")
     print_divider()
 
@@ -1152,14 +1523,19 @@ def check_openrouter(api_key):
         if isinstance(tu, (int, float)):
             print_field("Total Usage", f"${tu:.4f}")
         if isinstance(rem, (int, float)):
-            c = C.GREEN if rem > 0 else C.RED
+            c = C.GREEN if rem > 0.5 else C.YELLOW if rem > 0 else C.RED
             print_field("Remaining", colored(f"${rem:.4f}", c))
+            if rem <= 0:
+                print_field("Status", error("HABIS! Top-up di openrouter.ai/credits"))
+            bar = make_progress_bar(tu, tc) if tc > 0 else ""
+            if bar:
+                safe_print(f"    {bar}")
     else:
         if isinstance(usage_val, (int, float)):
             print_field("Usage", f"${usage_val:.4f}")
 
     if is_free:
-        plan = "Free Tier"
+        plan = "Free Tier (hanya model :free)"
     elif limit_val and isinstance(limit_val, (int, float)) and limit_val > 0:
         plan = f"Paid (Limit: ${limit_val:.2f})"
     else:
@@ -1211,7 +1587,9 @@ def check_openrouter(api_key):
                 ctx = m.get("context_length", "?")
                 safe_print(f"    {colored(CH_ARR, C.GREEN)} {mid}")
                 safe_print(
-                    f"      Context: {ctx} | Prompt: ${pr.get('prompt', '?')} | Completion: ${pr.get('completion', '?')}"
+                    f"      Context: {ctx:,} | Prompt: ${pr.get('prompt', '?')} | Completion: ${pr.get('completion', '?')}"
+                    if isinstance(ctx, int)
+                    else f"      Context: {ctx} | Prompt: ${pr.get('prompt', '?')} | Completion: ${pr.get('completion', '?')}"
                 )
                 shown += 1
                 if shown >= 20:
@@ -1224,12 +1602,12 @@ def check_openrouter(api_key):
 
 
 # ============================================================
-# 7. GROQ CHECKER
+# 7. GROQ CHECKER — Updated for 2026
 # ============================================================
 def check_groq(api_key):
     safe_print()
     print_divider()
-    safe_print(header("  [Groq] Checking API Key..."))
+    safe_print(header(f"  [{CH_DOT}] Groq — Checking API Key..."))
     safe_print(f"  Key: {dim(mask_key(api_key))}")
     print_divider()
 
@@ -1251,40 +1629,81 @@ def check_groq(api_key):
         return
 
     print_status("Groq", "VALID", "Key aktif (Ultra Fast Inference).")
+    print_rate_limits(resp["headers"])
 
     models_data = resp["data"].get("data", [])
     model_ids = sorted([m["id"] for m in models_data])
     print_field("Total Model", success(str(len(model_ids))))
 
+    # 2026 categories
     llama = [m for m in model_ids if "llama" in m.lower()]
+    gpt_oss = [m for m in model_ids if "gpt-oss" in m.lower()]
+    compound = [m for m in model_ids if "compound" in m.lower()]
+    kimi = [m for m in model_ids if "kimi" in m.lower()]
+    qwen = [m for m in model_ids if "qwen" in m.lower()]
     mixtral = [m for m in model_ids if "mixtral" in m.lower() or "mistral" in m.lower()]
     gemma = [m for m in model_ids if "gemma" in m.lower()]
     whisper = [m for m in model_ids if "whisper" in m.lower()]
+    orpheus = [m for m in model_ids if "orpheus" in m.lower()]
     ds = [m for m in model_ids if "deepseek" in m.lower()]
-    other = [m for m in model_ids if m not in (llama + mixtral + gemma + whisper + ds)]
+    all_cats = (
+        llama
+        + gpt_oss
+        + compound
+        + kimi
+        + qwen
+        + mixtral
+        + gemma
+        + whisper
+        + orpheus
+        + ds
+    )
+    other = [m for m in model_ids if m not in all_cats]
 
     feats = []
+    if gpt_oss:
+        feats.append(f"GPT-OSS ({len(gpt_oss)})")
     if llama:
         feats.append(f"LLaMA ({len(llama)})")
+    if compound:
+        feats.append("Groq Compound")
+    if kimi:
+        feats.append("Kimi K2")
+    if qwen:
+        feats.append("Qwen3")
     if mixtral:
         feats.append(f"Mixtral ({len(mixtral)})")
-    if gemma:
-        feats.append(f"Gemma ({len(gemma)})")
-    if ds:
-        feats.append(f"DeepSeek ({len(ds)})")
     if whisper:
         feats.append("Whisper STT")
+    if orpheus:
+        feats.append("Orpheus TTS")
     if feats:
         print_field("Fitur", success(" | ".join(feats)))
-    print_field("Plan", colored("Free (Rate Limited)", C.MAGENTA))
+
+    # Check for production vs preview
+    prod_models = [m for m in model_ids if m in GROQ_2026_MODELS.get("production", [])]
+    prev_models = [m for m in model_ids if m in GROQ_2026_MODELS.get("preview", [])]
+    if prod_models:
+        print_field("Production Models", success(str(len(prod_models))))
+    if prev_models:
+        print_field("Preview Models", dim(str(len(prev_models))))
+
+    print_field(
+        "Plan", colored("Free (Rate Limited) — Upgrade: console.groq.com", C.MAGENTA)
+    )
 
     safe_print()
     cats = [
+        ("GPT-OSS Open Weight", gpt_oss),
+        ("Groq Compound", compound),
         ("LLaMA", llama),
+        ("Kimi", kimi),
+        ("Qwen", qwen),
         ("Mixtral/Mistral", mixtral),
         ("Gemma", gemma),
         ("DeepSeek", ds),
-        ("Whisper", whisper),
+        ("Whisper/Audio", whisper),
+        ("Orpheus TTS", orpheus),
         ("Other", other),
     ]
     for name, ms in cats:
@@ -1302,12 +1721,12 @@ def check_groq(api_key):
 
 
 # ============================================================
-# 8. MISTRAL AI CHECKER
+# 8. MISTRAL AI CHECKER — Updated for 2026
 # ============================================================
 def check_mistral(api_key):
     safe_print()
     print_divider()
-    safe_print(header("  [Mistral AI] Checking API Key..."))
+    safe_print(header(f"  [{CH_DOT}] Mistral AI — Checking API Key..."))
     safe_print(f"  Key: {dim(mask_key(api_key))}")
     print_divider()
 
@@ -1334,36 +1753,84 @@ def check_mistral(api_key):
     model_ids = sorted([m["id"] for m in models_data])
     print_field("Total Model", success(str(len(model_ids))))
 
+    # 2026 categories
     large = [m for m in model_ids if "large" in m.lower()]
-    medium = [m for m in model_ids if "medium" in m.lower()]
-    small = [m for m in model_ids if "small" in m.lower()]
-    codestral = [m for m in model_ids if "codestral" in m.lower()]
-    pixtral = [m for m in model_ids if "pixtral" in m.lower()]
-    embed = [m for m in model_ids if "embed" in m.lower()]
-    moder = [m for m in model_ids if "moderation" in m.lower()]
-    other = [
+    medium = [
+        m for m in model_ids if "medium" in m.lower() and "magistral" not in m.lower()
+    ]
+    small = [
         m
         for m in model_ids
-        if m not in (large + medium + small + codestral + pixtral + embed + moder)
+        if "small" in m.lower()
+        and "magistral" not in m.lower()
+        and "devstral" not in m.lower()
     ]
+    ministral = [m for m in model_ids if "ministral" in m.lower()]
+    magistral = [m for m in model_ids if "magistral" in m.lower()]
+    codestral = [
+        m for m in model_ids if "codestral" in m.lower() and "embed" not in m.lower()
+    ]
+    devstral = [m for m in model_ids if "devstral" in m.lower()]
+    voxtral = [m for m in model_ids if "voxtral" in m.lower()]
+    pixtral = [m for m in model_ids if "pixtral" in m.lower()]
+    embed = [m for m in model_ids if "embed" in m.lower()]
+    ocr = [m for m in model_ids if "ocr" in m.lower()]
+    moder = [m for m in model_ids if "moderation" in m.lower()]
+    all_cats = (
+        large
+        + medium
+        + small
+        + ministral
+        + magistral
+        + codestral
+        + devstral
+        + voxtral
+        + pixtral
+        + embed
+        + ocr
+        + moder
+    )
+    other = [m for m in model_ids if m not in all_cats]
 
-    if large and codestral:
-        t = "Premium (Full Access)"
-    elif large:
-        t = "Standard"
+    # 2026 tier
+    has_large3 = any("mistral-large" in m for m in model_ids)
+    has_medium31 = any("mistral-medium" in m for m in model_ids)
+    has_devstral2 = any("devstral" in m and "2" in m for m in model_ids)
+    has_magistral = bool(magistral)
+    has_codestral = bool(codestral)
+    has_voxtral = bool(voxtral)
+
+    if has_large3 and has_devstral2 and has_magistral:
+        t = "Premium (Full Access — Large 3 + Devstral 2 + Magistral)"
+    elif has_large3 and has_codestral:
+        t = "Standard+ (Large 3 + Codestral)"
+    elif has_large3:
+        t = "Standard (Large 3)"
+    elif has_medium31:
+        t = "Mid-tier (Medium 3.1)"
     else:
         t = "Basic"
     print_field("Estimated Tier", colored(t, C.MAGENTA))
 
     feats = []
-    if large:
-        feats.append("Mistral Large")
+    if has_large3:
+        feats.append("Large 3")
+    if has_medium31:
+        feats.append("Medium 3.1")
     if small:
-        feats.append("Mistral Small")
-    if codestral:
+        feats.append("Small 3.2")
+    if ministral:
+        feats.append(f"Ministral ({len(ministral)})")
+    if has_magistral:
+        feats.append("Magistral Reasoning")
+    if has_codestral:
         feats.append("Codestral")
-    if pixtral:
-        feats.append("Pixtral")
+    if has_devstral2:
+        feats.append("Devstral 2")
+    if has_voxtral:
+        feats.append("Voxtral Audio")
+    if ocr:
+        feats.append("OCR")
     if embed:
         feats.append("Embeddings")
     if feats:
@@ -1374,8 +1841,13 @@ def check_mistral(api_key):
         ("Large", large),
         ("Medium", medium),
         ("Small", small),
+        ("Ministral", ministral),
+        ("Magistral (Reasoning)", magistral),
         ("Codestral", codestral),
-        ("Pixtral", pixtral),
+        ("Devstral (Code Agent)", devstral),
+        ("Voxtral (Audio)", voxtral),
+        ("Pixtral (Vision)", pixtral),
+        ("OCR", ocr),
         ("Embeddings", embed),
         ("Moderation", moder),
         ("Other", other),
@@ -1384,9 +1856,7 @@ def check_mistral(api_key):
         if ms:
             safe_print(f"  {colored(name, C.YELLOW)} ({len(ms)}):")
             for m in ms:
-                orig = next((x for x in models_data if x["id"] == m), {})
-                ow = orig.get("owned_by", "?")
-                safe_print(f"    {colored(CH_ARR, C.GREEN)} {m} {dim(f'[{ow}]')}")
+                safe_print(f"    {colored(CH_ARR, C.GREEN)} {m}")
             safe_print()
 
     print_divider()
@@ -1399,44 +1869,35 @@ def get_key_input(service_name, prefix_hint=""):
     hint = f" ({prefix_hint})" if prefix_hint else ""
     key = safe_input(f"\n  Masukkan {service_name} API Key{hint}: ").strip()
     if not key:
-        safe_print(error("  Key tidak boleh kosong!"))
+        safe_print(error(f"  {CH_CROSS} Key tidak boleh kosong!"))
         return None
     return key
 
 
-def clear_screen():
-    """Cross-platform clear screen."""
-    if _IS_WINDOWS:
-        os.system("cls")
-    else:
-        os.system("clear")
-
-
 def main():
-    # Optional: clear screen on start
-    # clear_screen()
+    play_intro_animation()
     print_banner()
 
     while True:
         safe_print(f"""
   {colored("Pilih layanan:", C.BOLD)}
 
-    {colored("1.", C.CYAN)} OpenAI       (GPT-5 / o3 / DALL-E / TTS)
-    {colored("2.", C.CYAN)} Gemini       (Gemini 2.5 Pro / Flash)
-    {colored("3.", C.CYAN)} ElevenLabs   (TTS / Voice Clone)
-    {colored("4.", C.CYAN)} Anthropic    (Claude Opus 4 / Sonnet 4)
-    {colored("5.", C.CYAN)} DeepSeek     (V3.2 / R1 Reasoner)
-    {colored("6.", C.CYAN)} OpenRouter   (300+ Models Aggregator)
-    {colored("7.", C.CYAN)} Groq         (LLaMA / Mixtral - Ultra Fast)
-    {colored("8.", C.CYAN)} Mistral AI   (Large / Codestral / Pixtral)
-    {colored("9.", C.CYAN)} Cek Semua    (Input satu per satu)
+    {colored("1.", C.CYAN)} OpenAI       {dim("(GPT-5.2 / Codex 5.3 / o3 / Sora 2 / TTS)")}
+    {colored("2.", C.CYAN)} Gemini       {dim("(Gemini 2.5 Pro / Flash)")}
+    {colored("3.", C.CYAN)} ElevenLabs   {dim("(TTS / Voice Clone)")}
+    {colored("4.", C.CYAN)} Anthropic    {dim("(Claude Opus 4.6 / Sonnet 4.6 / Haiku 4.5)")}
+    {colored("5.", C.CYAN)} DeepSeek     {dim("(V3.2 128K / R1 Reasoner + Balance)")}
+    {colored("6.", C.CYAN)} OpenRouter   {dim("(300+ Models + Credits)")}
+    {colored("7.", C.CYAN)} Groq         {dim("(GPT-OSS 120B / LLaMA 4 / Kimi K2)")}
+    {colored("8.", C.CYAN)} Mistral AI   {dim("(Large 3 / Devstral 2 / Magistral)")}
+    {colored("9.", C.CYAN)} Cek Semua    {dim("(Input satu per satu, skip = Enter)")}
     {colored("0.", C.RED)} Keluar
 """)
 
         choice = safe_input("  Pilih (0-9): ").strip()
 
         if choice == "0":
-            safe_print(f"\n  {success('Terima kasih! Goodbye.')}\n")
+            safe_print(f"\n  {success(CH_CHECK + ' Terima kasih! Goodbye.')}\n")
             break
         elif choice == "1":
             key = get_key_input("OpenAI", "sk-...")
@@ -1472,7 +1933,7 @@ def main():
                 check_mistral(key)
         elif choice == "9":
             safe_print(f"\n  {header('=== CEK SEMUA API KEYS ===')}")
-            safe_print(f"  {dim('(Kosongkan/enter untuk skip)')}\n")
+            safe_print(f"  {dim('(Kosongkan/Enter untuk skip)')}\n")
 
             services = [
                 ("OpenAI", "sk-...", check_openai),
@@ -1493,14 +1954,14 @@ def main():
                 else:
                     safe_print(f"  {dim(f'[{svc_name}] Skipped')}")
         else:
-            safe_print(error("  Pilihan tidak valid!"))
+            safe_print(error(f"  {CH_CROSS} Pilihan tidak valid!"))
 
         safe_print()
         cont = (
             safe_input(f"  {colored('Cek key lain? (y/n): ', C.BOLD)}").strip().lower()
         )
         if cont != "y":
-            safe_print(f"\n  {success('Terima kasih! Goodbye.')}\n")
+            safe_print(f"\n  {success(CH_CHECK + ' Terima kasih! Goodbye.')}\n")
             break
 
 
@@ -1508,8 +1969,10 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
+        sys.stdout.write("\033[?25h")  # restore cursor
         safe_print(f"\n\n  {warn('Interrupted. Goodbye!')}\n")
         sys.exit(0)
     except EOFError:
+        sys.stdout.write("\033[?25h")
         safe_print(f"\n\n  {warn('Input closed. Goodbye!')}\n")
         sys.exit(0)
