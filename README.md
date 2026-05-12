@@ -1,6 +1,6 @@
 # API Checker
 
-Universal API Key Checker — cek validitas API key untuk 8 provider AI populer langsung dari terminal.
+Universal API Key Checker — cek validitas API key untuk 10 provider AI populer langsung dari terminal. Updated May 2026.
 
 ![Python](https://img.shields.io/badge/Python-3.7%2B-blue)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Termux-green)
@@ -9,17 +9,19 @@ Universal API Key Checker — cek validitas API key untuk 8 provider AI populer 
 
 ## Supported Providers
 
-| # | Provider | Detail |
-|---|----------|--------|
-| 1 | **OpenAI** | GPT-5, o3/o4 Reasoning, DALL-E 3, TTS, Whisper, Embeddings |
-| 2 | **Google Gemini** | Gemini 2.5 Pro/Flash, 2.0, 1.5 + Quick Test |
-| 3 | **ElevenLabs** | TTS, Voice Clone, character usage bar, voice list |
-| 4 | **Anthropic** | Claude Opus 4, Sonnet 4, Haiku + model access test |
-| 5 | **DeepSeek** | V3.2 Chat, R1 Reasoner, Coder + balance (CNY/USD) |
-| 6 | **OpenRouter** | 300+ models, credits, providers breakdown, pricing |
-| 7 | **Groq** | LLaMA, Mixtral, Gemma, DeepSeek — ultra-fast inference |
-| 8 | **Mistral AI** | Large, Codestral, Pixtral, Embeddings |
-| 9 | **Cek Semua** | Input semua key sekaligus, skip dengan Enter |
+| # | Provider | Models & Detail |
+|---|----------|-----------------|
+| 1 | **OpenAI** | GPT-5.5 / 5.4 / Codex, o3/o4 Reasoning, GPT Image 2, Sora 2, Realtime 2, TTS, Whisper, Embeddings |
+| 2 | **Google Gemini** | Gemini 2.5 Pro / Flash, 2.0, 1.5 + Quick Test |
+| 3 | **ElevenLabs** | TTS, Voice Clone, character usage bar, voice list, TTS models |
+| 4 | **Anthropic** | Claude Opus 4.7, Sonnet 4.6, Haiku 4.5 + legacy (Opus 4.6/4.5/4.1/4) |
+| 5 | **DeepSeek** | V4 Flash (1M ctx), V4 Pro + balance (CNY/USD) |
+| 6 | **OpenRouter** | 300+ models aggregator, credits, providers breakdown, pricing |
+| 7 | **Groq** | GPT-OSS 120B/20B, LLaMA 4 Scout, Kimi K2, Qwen3, Whisper, Orpheus TTS |
+| 8 | **Mistral AI** | Large 3, Medium 3.5, Small 4, Devstral 2, Magistral, Codestral, OCR 3, Voxtral TTS |
+| 9 | **xAI / Grok** | Grok 4.3, Grok Imagine (Image & Video), Embeddings |
+| 10 | **Together AI** | 200+ open source models (LLaMA, DeepSeek, Kimi, Qwen, Gemma, etc.) |
+| 11 | **Cek Semua** | Input semua key sekaligus, skip dengan Enter |
 
 ## What It Shows
 
@@ -29,6 +31,7 @@ Universal API Key Checker — cek validitas API key untuk 8 provider AI populer 
 - Balance & credits (DeepSeek, OpenRouter, ElevenLabs)
 - Features supported per key
 - Quick test (Gemini, Anthropic)
+- Rate limit headers
 
 ## Quick Start
 
@@ -56,7 +59,7 @@ python3 api_checker.py
 
 - **Zero dependency** — hanya pakai library bawaan Python 3 (`urllib`, `json`, `ssl`)
 - **Auto-detect color support** — ANSI on/off berdasarkan terminal capability
-- **Unicode fallback** — box-drawing chars `╔═║` otomatis jadi `+=|` di terminal tanpa Unicode
+- **Unicode fallback** — box-drawing chars otomatis fallback di terminal tanpa Unicode
 - **SSL auto-fix** — cari certificate di semua lokasi umum per OS, fallback graceful
 - **Safe I/O** — handle encoding issues di Windows CMD
 
@@ -69,25 +72,27 @@ python3 api_checker.py
 ## Screenshots
 
 ```
-  ╔════════════════════════════════════════════════════════════╗
-  ║               UNIVERSAL API KEY CHECKER 2026               ║
-  ║    OpenAI | Gemini | ElevenLabs | Anthropic | DeepSeek     ║
-  ║               OpenRouter | Groq | Mistral AI               ║
-  ╚════════════════════════════════════════════════════════════╝
+  +============================================================+
+  |               UNIVERSAL API KEY CHECKER 2026               |
+  |  OpenAI | Gemini | ElevenLabs | Anthropic | DeepSeek       |
+  |  OpenRouter | Groq | Mistral AI | xAI | Together AI       |
+  +============================================================+
   Python 3.14.0 | Darwin 25.3.0 | Color: ON | Unicode: ON
 
   Pilih layanan:
 
-    1. OpenAI       (GPT-5 / o3 / DALL-E / TTS)
-    2. Gemini       (Gemini 2.5 Pro / Flash)
-    3. ElevenLabs   (TTS / Voice Clone)
-    4. Anthropic    (Claude Opus 4 / Sonnet 4)
-    5. DeepSeek     (V3.2 / R1 Reasoner)
-    6. OpenRouter   (300+ Models Aggregator)
-    7. Groq         (LLaMA / Mixtral - Ultra Fast)
-    8. Mistral AI   (Large / Codestral / Pixtral)
-    9. Cek Semua    (Input satu per satu)
-    0. Keluar
+    1.  OpenAI       (GPT-5.5 / Codex / o3 / Sora 2 / TTS)
+    2.  Gemini       (Gemini 2.5 Pro / Flash)
+    3.  ElevenLabs   (TTS / Voice Clone)
+    4.  Anthropic    (Claude Opus 4.7 / Sonnet 4.6 / Haiku 4.5)
+    5.  DeepSeek     (V4 Flash 1M / V4 Pro + Balance)
+    6.  OpenRouter   (300+ Models + Credits)
+    7.  Groq         (GPT-OSS 120B / LLaMA 4 / Kimi K2)
+    8.  Mistral AI   (Large 3 / Medium 3.5 / Devstral 2)
+    9.  xAI / Grok   (Grok 4.3 / Imagine Image & Video)
+    10. Together AI  (200+ Open Source Models)
+    11. Cek Semua    (Input satu per satu, skip = Enter)
+    0.  Keluar
 ```
 
 ## Support the Developer

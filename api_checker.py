@@ -587,7 +587,18 @@ def print_banner():
 # 2026 MODEL DATABASE (for tier detection & missing info)
 # ============================================================
 OPENAI_2026_MODELS = {
-    "flagship": ["gpt-5.2", "gpt-5.1", "gpt-5", "gpt-5-mini", "gpt-5-nano"],
+    "flagship": [
+        "gpt-5.5",
+        "gpt-5.5-pro",
+        "gpt-5.4",
+        "gpt-5.4-mini",
+        "gpt-5.4-nano",
+        "gpt-5.2",
+        "gpt-5.1",
+        "gpt-5",
+        "gpt-5-mini",
+        "gpt-5-nano",
+    ],
     "codex": ["gpt-5.3-codex", "gpt-5.2-codex", "gpt-5.1-codex", "gpt-5-codex"],
     "reasoning": [
         "o3",
@@ -599,6 +610,7 @@ OPENAI_2026_MODELS = {
     ],
     "gpt4": ["gpt-4.1", "gpt-4.1-mini", "gpt-4.1-nano", "gpt-4o", "gpt-4o-mini"],
     "image": [
+        "gpt-image-2",
         "gpt-image-1.5",
         "gpt-image-1",
         "gpt-image-1-mini",
@@ -613,30 +625,38 @@ OPENAI_2026_MODELS = {
         "gpt-4o-transcribe",
         "gpt-4o-mini-transcribe",
     ],
-    "realtime": ["gpt-realtime", "gpt-realtime-1.5", "gpt-realtime-mini"],
+    "realtime": [
+        "gpt-realtime-2",
+        "gpt-realtime-translate",
+        "gpt-realtime-whisper",
+        "gpt-realtime-1.5",
+        "gpt-realtime-mini",
+    ],
     "open_weight": ["gpt-oss-120b", "gpt-oss-20b"],
     "embed": ["text-embedding-3-large", "text-embedding-3-small"],
 }
 
 ANTHROPIC_2026_MODELS = {
     "latest": {
-        "claude-opus-4-6": "Claude Opus 4.6 — Most intelligent, $5/$25 per MTok, 200K ctx (1M beta)",
-        "claude-sonnet-4-6": "Claude Sonnet 4.6 — Best speed+intelligence, $3/$15 per MTok, 200K ctx (1M beta)",
-        "claude-haiku-4-5": "Claude Haiku 4.5 — Fastest, $1/$5 per MTok, 200K ctx",
+        "claude-opus-4-7": "Claude Opus 4.7 — Most capable, agentic coding, $5/$25 per MTok, 1M ctx, 128K out",
+        "claude-sonnet-4-6": "Claude Sonnet 4.6 — Best speed+intelligence, $3/$15 per MTok, 1M ctx, 64K out",
+        "claude-haiku-4-5": "Claude Haiku 4.5 — Fastest, $1/$5 per MTok, 200K ctx, 64K out",
     },
     "legacy": {
+        "claude-opus-4-6": "Claude Opus 4.6 — $5/$25 per MTok, 1M ctx",
         "claude-sonnet-4-5": "Claude Sonnet 4.5",
         "claude-opus-4-5": "Claude Opus 4.5",
         "claude-opus-4-1": "Claude Opus 4.1",
-        "claude-sonnet-4-0": "Claude Sonnet 4",
-        "claude-opus-4-0": "Claude Opus 4",
+        "claude-sonnet-4-0": "Claude Sonnet 4 (deprecated, retiring Jun 15 2026)",
+        "claude-opus-4-0": "Claude Opus 4 (deprecated, retiring Jun 15 2026)",
     },
     "test_models": [
-        "claude-opus-4-6",
+        "claude-opus-4-7",
         "claude-sonnet-4-6",
         "claude-haiku-4-5-20251001",
-        "claude-opus-4-5-20251101",
+        "claude-opus-4-6",
         "claude-sonnet-4-5-20250929",
+        "claude-opus-4-5-20251101",
         "claude-opus-4-1-20250805",
         "claude-sonnet-4-20250514",
         "claude-opus-4-20250514",
@@ -644,8 +664,10 @@ ANTHROPIC_2026_MODELS = {
 }
 
 DEEPSEEK_2026_INFO = {
-    "deepseek-chat": "DeepSeek V3.2 (Non-thinking) — 128K ctx, $0.28/M input, $0.42/M output",
-    "deepseek-reasoner": "DeepSeek V3.2 (Thinking Mode) — 128K ctx, $0.28/M input, $0.42/M output",
+    "deepseek-v4-flash": "DeepSeek V4 Flash — 1M ctx, 384K out, $0.14/M input, $0.28/M output (thinking+non-thinking)",
+    "deepseek-v4-pro": "DeepSeek V4 Pro — 1M ctx, 384K out, $1.74/M input, $3.48/M output (75% off until May 31)",
+    "deepseek-chat": "DeepSeek Chat (alias deepseek-v4-flash non-thinking, akan deprecated)",
+    "deepseek-reasoner": "DeepSeek Reasoner (alias deepseek-v4-flash thinking, akan deprecated)",
 }
 
 GROQ_2026_MODELS = {
@@ -663,22 +685,39 @@ GROQ_2026_MODELS = {
         "moonshotai/kimi-k2-instruct-0905",
         "qwen/qwen3-32b",
         "openai/gpt-oss-safeguard-20b",
+        "canopylabs/orpheus-arabic-saudi",
+        "canopylabs/orpheus-v1-english",
+        "meta-llama/llama-prompt-guard-2-22m",
+        "meta-llama/llama-prompt-guard-2-86m",
     ],
 }
 
 MISTRAL_2026_MODELS = {
     "frontier": [
         "mistral-large-latest",
+        "mistral-medium-3.5",
         "mistral-medium-latest",
         "mistral-small-latest",
+        "mistral-small-4",
         "ministral-3-14b",
         "ministral-3-8b",
         "ministral-3-3b",
     ],
     "reasoning": ["magistral-medium-latest", "magistral-small-latest"],
     "code": ["codestral-latest", "devstral-2", "devstral-small-2", "codestral-embed"],
-    "audio": ["voxtral-mini-latest", "voxtral-small-latest"],
-    "specialist": ["mistral-ocr-latest", "mistral-moderation-latest"],
+    "audio": [
+        "voxtral-mini-latest",
+        "voxtral-small-latest",
+        "voxtral-tts",
+        "voxtral-mini-transcribe-2",
+        "voxtral-mini-transcribe-realtime",
+    ],
+    "specialist": [
+        "mistral-ocr-latest",
+        "mistral-moderation-latest",
+        "mistral-moderation-2",
+        "leanstral",
+    ],
 }
 
 
@@ -759,7 +798,9 @@ def check_openai(api_key):
 
     print_field("Total Model", success(str(len(model_ids))))
 
-    # Tier detection (2026 updated)
+    # Tier detection (2026 updated — May 2026)
+    has_gpt55 = any("gpt-5.5" in m for m in model_ids)
+    has_gpt54 = any("gpt-5.4" in m for m in model_ids)
     has_gpt52 = any("gpt-5.2" in m for m in model_ids)
     has_gpt51 = any("gpt-5.1" in m for m in model_ids)
     has_gpt5 = any("gpt-5" in m for m in model_ids)
@@ -772,10 +813,14 @@ def check_openai(api_key):
     has_oss = any("gpt-oss" in m.lower() for m in model_ids)
     has_realtime = any("realtime" in m for m in model_ids)
 
-    if has_gpt52 and has_codex:
-        tier = "Tier 5 (Enterprise/Scale) — Full GPT-5.2 + Codex"
-    elif has_gpt5 and has_codex:
-        tier = "Tier 4-5 (Production+) — GPT-5 + Codex"
+    if has_gpt55 and has_codex:
+        tier = "Tier 5 (Enterprise/Scale) — Full GPT-5.5 + Codex"
+    elif has_gpt55:
+        tier = "Tier 4-5 (Production+) — GPT-5.5 ($5/$30 MTok)"
+    elif has_gpt54 and has_codex:
+        tier = "Tier 4-5 (Production+) — GPT-5.4 + Codex"
+    elif has_gpt54 and has_o3:
+        tier = "Tier 3-4 (Production) — GPT-5.4 + Reasoning"
     elif has_gpt5 and has_o3:
         tier = "Tier 3-4 (Production) — GPT-5 + Reasoning"
     elif has_gpt4 and has_o3:
@@ -790,7 +835,11 @@ def check_openai(api_key):
 
     # Features
     features = []
-    if has_gpt52:
+    if has_gpt55:
+        features.append("GPT-5.5")
+    elif has_gpt54:
+        features.append("GPT-5.4")
+    elif has_gpt52:
         features.append("GPT-5.2")
     elif has_gpt51:
         features.append("GPT-5.1")
@@ -1234,7 +1283,8 @@ def check_anthropic(api_key):
     total_m = len(accessible) if accessible else len(models_available)
     print_field("Total Models", success(str(total_m)))
 
-    # 2026 tier detection
+    # 2026 tier detection (May 2026 — Opus 4.7 is latest)
+    has_opus47 = any("opus-4-7" in m or "opus-4.7" in m for m in accessible)
     has_opus46 = any("opus-4-6" in m or "opus-4.6" in m for m in accessible)
     has_sonnet46 = any("sonnet-4-6" in m or "sonnet-4.6" in m for m in accessible)
     has_haiku45 = any("haiku-4-5" in m or "haiku-4.5" in m for m in accessible)
@@ -1243,10 +1293,12 @@ def check_anthropic(api_key):
     has_opus4 = any("opus-4" in m for m in accessible)
     has_sonnet4 = any("sonnet-4" in m for m in accessible)
 
-    if has_opus46:
-        t = "Enterprise (Opus 4.6 — Latest, $5/$25 MTok)"
+    if has_opus47:
+        t = "Enterprise (Opus 4.7 — Latest, $5/$25 MTok, 1M ctx, 128K out)"
+    elif has_opus46:
+        t = "Scale (Opus 4.6 — $5/$25 MTok, 1M ctx)"
     elif has_sonnet46:
-        t = "Build (Sonnet 4.6 — Latest, $3/$15 MTok)"
+        t = "Build (Sonnet 4.6 — $3/$15 MTok, 1M ctx)"
     elif has_opus45:
         t = "Scale (Opus 4.5)"
     elif has_opus41:
@@ -1262,6 +1314,8 @@ def check_anthropic(api_key):
     print_field("Estimated Tier", colored(t, C.MAGENTA))
 
     feats = []
+    if has_opus47:
+        feats.append("Opus 4.7")
     if has_opus46:
         feats.append("Opus 4.6")
     if has_sonnet46:
@@ -1373,16 +1427,21 @@ def check_deepseek(api_key):
     model_ids = sorted([m["id"] for m in models_data])
     print_field("Total Model", success(str(len(model_ids))))
 
-    chat_m = [m for m in model_ids if "chat" in m.lower()]
+    chat_m = [m for m in model_ids if "chat" in m.lower() or "v4-flash" in m.lower()]
     reason_m = [m for m in model_ids if "reasoner" in m.lower() or "r1" in m.lower()]
+    pro_m = [m for m in model_ids if "v4-pro" in m.lower()]
     coder_m = [m for m in model_ids if "coder" in m.lower()]
-    other_m = [m for m in model_ids if m not in (chat_m + reason_m + coder_m)]
+    other_m = [m for m in model_ids if m not in (chat_m + reason_m + pro_m + coder_m)]
 
     feats = []
-    if chat_m:
-        feats.append("DeepSeek Chat (V3.2)")
+    if any("v4-flash" in m for m in model_ids):
+        feats.append("DeepSeek V4 Flash (1M ctx)")
+    elif chat_m:
+        feats.append("DeepSeek Chat")
+    if pro_m:
+        feats.append("DeepSeek V4 Pro")
     if reason_m:
-        feats.append("DeepSeek Reasoner (R1)")
+        feats.append("DeepSeek Reasoner")
     if coder_m:
         feats.append("DeepSeek Coder")
     if feats:
@@ -1419,12 +1478,12 @@ def check_deepseek(api_key):
                 f"Total: {colored(f'{tot:.4f}', tc)} | Granted: {grt:.4f} | Top-up: {top:.4f}",
             )
 
-            # Estimate remaining requests (rough: V3.2 ~$0.28/M input)
+            # Estimate remaining requests (rough: V4 Flash ~$0.14/M input)
             if cur == "USD" and tot > 0:
-                est_tokens = int(tot / 0.28 * 1_000_000)
+                est_tokens = int(tot / 0.14 * 1_000_000)
                 print_field(
                     "Est. Tokens Left",
-                    dim(f"~{est_tokens:,} input tokens (at $0.28/M)"),
+                    dim(f"~{est_tokens:,} input tokens (at $0.14/M V4 Flash)"),
                 )
 
         topped = sum(
@@ -1449,7 +1508,8 @@ def check_deepseek(api_key):
 
     safe_print()
     cats = [
-        ("Chat", chat_m),
+        ("Chat / V4 Flash", chat_m),
+        ("V4 Pro", pro_m),
         ("Reasoner", reason_m),
         ("Coder", coder_m),
         ("Other", other_m),
@@ -1646,6 +1706,7 @@ def check_groq(api_key):
     whisper = [m for m in model_ids if "whisper" in m.lower()]
     orpheus = [m for m in model_ids if "orpheus" in m.lower()]
     ds = [m for m in model_ids if "deepseek" in m.lower()]
+    guard = [m for m in model_ids if "guard" in m.lower()]
     all_cats = (
         llama
         + gpt_oss
@@ -1657,6 +1718,7 @@ def check_groq(api_key):
         + whisper
         + orpheus
         + ds
+        + guard
     )
     other = [m for m in model_ids if m not in all_cats]
 
@@ -1704,6 +1766,7 @@ def check_groq(api_key):
         ("DeepSeek", ds),
         ("Whisper/Audio", whisper),
         ("Orpheus TTS", orpheus),
+        ("Prompt Guard", guard),
         ("Other", other),
     ]
     for name, ms in cats:
@@ -1792,8 +1855,9 @@ def check_mistral(api_key):
     )
     other = [m for m in model_ids if m not in all_cats]
 
-    # 2026 tier
+    # 2026 tier (May 2026 — Medium 3.5 is frontier)
     has_large3 = any("mistral-large" in m for m in model_ids)
+    has_medium35 = any("medium-3.5" in m or "medium-35" in m for m in model_ids)
     has_medium31 = any("mistral-medium" in m for m in model_ids)
     has_devstral2 = any("devstral" in m and "2" in m for m in model_ids)
     has_magistral = bool(magistral)
@@ -1802,10 +1866,14 @@ def check_mistral(api_key):
 
     if has_large3 and has_devstral2 and has_magistral:
         t = "Premium (Full Access — Large 3 + Devstral 2 + Magistral)"
+    elif has_medium35 and has_codestral:
+        t = "Standard+ (Medium 3.5 + Codestral)"
     elif has_large3 and has_codestral:
         t = "Standard+ (Large 3 + Codestral)"
     elif has_large3:
         t = "Standard (Large 3)"
+    elif has_medium35:
+        t = "Mid-tier (Medium 3.5)"
     elif has_medium31:
         t = "Mid-tier (Medium 3.1)"
     else:
@@ -1815,10 +1883,12 @@ def check_mistral(api_key):
     feats = []
     if has_large3:
         feats.append("Large 3")
-    if has_medium31:
+    if has_medium35:
+        feats.append("Medium 3.5")
+    elif has_medium31:
         feats.append("Medium 3.1")
     if small:
-        feats.append("Small 3.2")
+        feats.append("Small 4")
     if ministral:
         feats.append(f"Ministral ({len(ministral)})")
     if has_magistral:
@@ -1863,6 +1933,247 @@ def check_mistral(api_key):
 
 
 # ============================================================
+# 9. xAI (GROK) CHECKER — May 2026
+# ============================================================
+XAI_2026_MODELS = {
+    "chat": ["grok-4.3", "grok-4.3-fast", "grok-4-1", "grok-4-1-fast", "grok-3", "grok-3-fast"],
+    "mini": ["grok-3-mini", "grok-3-mini-fast"],
+    "image": ["grok-imagine-image-quality", "grok-imagine-image-pro"],
+    "video": ["grok-imagine-video"],
+    "embed": ["grok-embedding-v1"],
+}
+
+
+def check_xai(api_key):
+    safe_print()
+    print_divider()
+    safe_print(header(f"  [{CH_DOT}] xAI / Grok — Checking API Key..."))
+    safe_print(f"  Key: {dim(mask_key(api_key))}")
+    print_divider()
+
+    resp = api_request(
+        "https://api.x.ai/v1/models",
+        headers={"Authorization": f"Bearer {api_key}"},
+    )
+
+    if not resp["ok"]:
+        sc = resp["status"]
+        if sc == 401:
+            print_status("xAI", "INVALID", "API key tidak valid.")
+            print_field(
+                "Error",
+                error(resp["data"].get("error", {}).get("message", str(resp["data"]))),
+            )
+        elif sc == 403:
+            print_status("xAI", "INVALID", "Akses ditolak.")
+            print_field("Error", error(str(resp["data"])))
+        elif sc == 429:
+            print_status("xAI", "WARNING", "Rate limited.")
+            print_field("Info", warn("Coba lagi nanti."))
+        else:
+            print_status("xAI", "INVALID", f"HTTP {sc}")
+            print_field("Error", error(str(resp["data"])))
+        return
+
+    print_status("xAI", "VALID", "Key aktif.")
+    print_rate_limits(resp["headers"])
+
+    models_data = resp["data"].get("data", resp["data"]) if isinstance(resp["data"], dict) else resp["data"]
+    if isinstance(models_data, dict):
+        models_data = models_data.get("data", [])
+    model_ids = sorted([m["id"] if isinstance(m, dict) else m for m in models_data])
+    print_field("Total Model", success(str(len(model_ids))))
+
+    # Categorize
+    chat_m = [m for m in model_ids if "grok-4" in m or ("grok-3" in m and "mini" not in m)]
+    mini_m = [m for m in model_ids if "mini" in m]
+    image_m = [m for m in model_ids if "imagine" in m.lower() and "video" not in m.lower()]
+    video_m = [m for m in model_ids if "video" in m.lower()]
+    embed_m = [m for m in model_ids if "embed" in m.lower()]
+    all_cats = chat_m + mini_m + image_m + video_m + embed_m
+    other_m = [m for m in model_ids if m not in all_cats]
+
+    # Features
+    has_grok43 = any("grok-4.3" in m for m in model_ids)
+    has_grok41 = any("grok-4-1" in m or "grok-4.1" in m for m in model_ids)
+    has_grok4 = any("grok-4" in m for m in model_ids)
+    has_grok3 = any("grok-3" in m for m in model_ids)
+    has_imagine = bool(image_m)
+    has_video = bool(video_m)
+
+    feats = []
+    if has_grok43:
+        feats.append("Grok 4.3 (Latest)")
+    elif has_grok41:
+        feats.append("Grok 4.1")
+    elif has_grok4:
+        feats.append("Grok 4")
+    if has_grok3:
+        feats.append("Grok 3")
+    if mini_m:
+        feats.append("Grok Mini")
+    if has_imagine:
+        feats.append("Grok Imagine (Image)")
+    if has_video:
+        feats.append("Grok Imagine (Video)")
+    if embed_m:
+        feats.append("Embeddings")
+    if feats:
+        print_field("Fitur", success(" | ".join(feats)))
+
+    # Tier detection
+    if has_grok43 and has_imagine:
+        t = "Premium (Grok 4.3 + Imagine)"
+    elif has_grok43:
+        t = "Standard (Grok 4.3)"
+    elif has_grok4:
+        t = "Standard (Grok 4)"
+    elif has_grok3:
+        t = "Basic (Grok 3)"
+    else:
+        t = "Basic"
+    print_field("Estimated Tier", colored(t, C.MAGENTA))
+
+    safe_print()
+    cats = [
+        ("Chat (Grok 4.x / 3.x)", chat_m),
+        ("Mini", mini_m),
+        ("Image Generation", image_m),
+        ("Video Generation", video_m),
+        ("Embeddings", embed_m),
+        ("Other", other_m),
+    ]
+    for name, ms in cats:
+        if ms:
+            safe_print(f"  {colored(name, C.YELLOW)} ({len(ms)}):")
+            for m in ms[:10]:
+                safe_print(f"    {colored(CH_ARR, C.GREEN)} {m}")
+            if len(ms) > 10:
+                safe_print(f"    {dim(f'... +{len(ms) - 10} lainnya')}")
+            safe_print()
+
+    print_divider()
+
+
+# ============================================================
+# 10. TOGETHER AI CHECKER — May 2026
+# ============================================================
+def check_together(api_key):
+    safe_print()
+    print_divider()
+    safe_print(header(f"  [{CH_DOT}] Together AI — Checking API Key..."))
+    safe_print(f"  Key: {dim(mask_key(api_key))}")
+    print_divider()
+
+    resp = api_request(
+        "https://api.together.ai/v1/models",
+        headers={"Authorization": f"Bearer {api_key}"},
+    )
+
+    if not resp["ok"]:
+        sc = resp["status"]
+        if sc == 401:
+            print_status("Together", "INVALID", "API key tidak valid.")
+            print_field(
+                "Error",
+                error(resp["data"].get("error", {}).get("message", str(resp["data"]))),
+            )
+        elif sc == 429:
+            print_status("Together", "WARNING", "Rate limited.")
+        else:
+            print_status("Together", "INVALID", f"HTTP {sc}")
+            print_field("Error", error(str(resp["data"])))
+        return
+
+    print_status("Together", "VALID", "Key aktif (Open Source Inference).")
+    print_rate_limits(resp["headers"])
+
+    models_data = resp["data"] if isinstance(resp["data"], list) else resp["data"].get("data", resp["data"])
+    if not isinstance(models_data, list):
+        models_data = []
+    print_field("Total Model", success(str(len(models_data))))
+
+    # Categorize by type
+    chat_m, code_m, image_m, embed_m, moder_m, lang_m, other_m = [], [], [], [], [], [], []
+    for m in models_data:
+        mid = m.get("id", "") if isinstance(m, dict) else str(m)
+        mtype = m.get("type", "") if isinstance(m, dict) else ""
+        if mtype == "chat":
+            chat_m.append(mid)
+        elif mtype == "code":
+            code_m.append(mid)
+        elif mtype == "image":
+            image_m.append(mid)
+        elif mtype == "embedding":
+            embed_m.append(mid)
+        elif mtype == "moderation" or mtype == "rerank":
+            moder_m.append(mid)
+        elif mtype == "language":
+            lang_m.append(mid)
+        else:
+            other_m.append(mid)
+
+    # Count by org
+    orgs = {}
+    for m in models_data:
+        mid = m.get("id", "") if isinstance(m, dict) else str(m)
+        org = m.get("organization", mid.split("/")[0] if "/" in mid else "other") if isinstance(m, dict) else "other"
+        orgs.setdefault(org, []).append(mid)
+
+    feats = []
+    if chat_m:
+        feats.append(f"Chat ({len(chat_m)})")
+    if code_m:
+        feats.append(f"Code ({len(code_m)})")
+    if image_m:
+        feats.append(f"Image ({len(image_m)})")
+    if embed_m:
+        feats.append(f"Embedding ({len(embed_m)})")
+    if lang_m:
+        feats.append(f"Language ({len(lang_m)})")
+    if feats:
+        print_field("Fitur", success(" | ".join(feats)))
+
+    print_field("Plan", colored("API Key Active — together.ai/settings", C.MAGENTA))
+
+    safe_print()
+    # Show notable models
+    notable_orgs = ["meta-llama", "deepseek-ai", "moonshotai", "Qwen", "google", "mistralai", "nvidia"]
+    shown = 0
+    safe_print(f"  {colored('Notable Models', C.YELLOW)}:")
+    for m in sorted(models_data, key=lambda x: x.get("id", "") if isinstance(x, dict) else ""):
+        if not isinstance(m, dict):
+            continue
+        mid = m.get("id", "")
+        org = m.get("organization", "")
+        if org in notable_orgs or any(n in mid.lower() for n in ["llama", "deepseek", "kimi", "qwen", "gemma"]):
+            ctx = m.get("context_length", "?")
+            pr = m.get("pricing", {})
+            inp = pr.get("input", "?") if isinstance(pr, dict) else "?"
+            out = pr.get("output", "?") if isinstance(pr, dict) else "?"
+            ctx_str = f"{ctx:,}" if isinstance(ctx, int) else str(ctx)
+            safe_print(f"    {colored(CH_ARR, C.GREEN)} {mid}")
+            safe_print(f"      Context: {ctx_str} | In: ${inp} | Out: ${out}")
+            shown += 1
+            if shown >= 15:
+                break
+    if shown == 0:
+        for m in (models_data[:10] if models_data else []):
+            mid = m.get("id", "?") if isinstance(m, dict) else str(m)
+            safe_print(f"    {colored(CH_ARR, C.GREEN)} {mid}")
+
+    # Show orgs
+    sp = sorted(orgs.items(), key=lambda x: -len(x[1]))
+    safe_print(f"\n  {colored('By Organization', C.YELLOW)} (top 10):")
+    for org, pms in sp[:10]:
+        safe_print(f"    {colored(CH_ARR, C.GREEN)} {colored(org, C.BOLD)}: {len(pms)} models")
+    if len(sp) > 10:
+        safe_print(f"    {dim(f'... +{len(sp) - 10} orgs lainnya')}")
+
+    print_divider()
+
+
+# ============================================================
 # MAIN MENU
 # ============================================================
 def get_key_input(service_name, prefix_hint=""):
@@ -1882,19 +2193,21 @@ def main():
         safe_print(f"""
   {colored("Pilih layanan:", C.BOLD)}
 
-    {colored("1.", C.CYAN)} OpenAI       {dim("(GPT-5.2 / Codex 5.3 / o3 / Sora 2 / TTS)")}
+    {colored("1.", C.CYAN)} OpenAI       {dim("(GPT-5.5 / Codex / o3 / Sora 2 / TTS)")}
     {colored("2.", C.CYAN)} Gemini       {dim("(Gemini 2.5 Pro / Flash)")}
     {colored("3.", C.CYAN)} ElevenLabs   {dim("(TTS / Voice Clone)")}
-    {colored("4.", C.CYAN)} Anthropic    {dim("(Claude Opus 4.6 / Sonnet 4.6 / Haiku 4.5)")}
-    {colored("5.", C.CYAN)} DeepSeek     {dim("(V3.2 128K / R1 Reasoner + Balance)")}
+    {colored("4.", C.CYAN)} Anthropic    {dim("(Claude Opus 4.7 / Sonnet 4.6 / Haiku 4.5)")}
+    {colored("5.", C.CYAN)} DeepSeek     {dim("(V4 Flash 1M / V4 Pro + Balance)")}
     {colored("6.", C.CYAN)} OpenRouter   {dim("(300+ Models + Credits)")}
     {colored("7.", C.CYAN)} Groq         {dim("(GPT-OSS 120B / LLaMA 4 / Kimi K2)")}
-    {colored("8.", C.CYAN)} Mistral AI   {dim("(Large 3 / Devstral 2 / Magistral)")}
-    {colored("9.", C.CYAN)} Cek Semua    {dim("(Input satu per satu, skip = Enter)")}
+    {colored("8.", C.CYAN)} Mistral AI   {dim("(Large 3 / Medium 3.5 / Devstral 2)")}
+    {colored("9.", C.CYAN)} xAI / Grok   {dim("(Grok 4.3 / Imagine Image & Video)")}
+    {colored("10.", C.CYAN)} Together AI  {dim("(200+ Open Source Models)")}
+    {colored("11.", C.CYAN)} Cek Semua    {dim("(Input satu per satu, skip = Enter)")}
     {colored("0.", C.RED)} Keluar
 """)
 
-        choice = safe_input("  Pilih (0-9): ").strip()
+        choice = safe_input("  Pilih (0-11): ").strip()
 
         if choice == "0":
             safe_print(f"\n  {success(CH_CHECK + ' Terima kasih! Goodbye.')}\n")
@@ -1932,6 +2245,14 @@ def main():
             if key:
                 check_mistral(key)
         elif choice == "9":
+            key = get_key_input("xAI / Grok", "xai-...")
+            if key:
+                check_xai(key)
+        elif choice == "10":
+            key = get_key_input("Together AI")
+            if key:
+                check_together(key)
+        elif choice == "11":
             safe_print(f"\n  {header('=== CEK SEMUA API KEYS ===')}")
             safe_print(f"  {dim('(Kosongkan/Enter untuk skip)')}\n")
 
@@ -1944,6 +2265,8 @@ def main():
                 ("OpenRouter", "sk-or-...", check_openrouter),
                 ("Groq", "gsk_...", check_groq),
                 ("Mistral AI", "", check_mistral),
+                ("xAI / Grok", "xai-...", check_xai),
+                ("Together AI", "", check_together),
             ]
 
             for svc_name, hint, checker in services:
